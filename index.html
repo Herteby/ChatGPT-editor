@@ -26,11 +26,7 @@ body{
 button, input, textarea { font: inherit; }
 button { touch-action: manipulation; }
 
-#app{
-  height:100vh;
-  display:flex;
-  flex-direction:column;
-}
+#app{height:100vh;display:flex;flex-direction:column}
 
 /* Top bar */
 #topbar{
@@ -54,25 +50,13 @@ button { touch-action: manipulation; }
   cursor:pointer;
 }
 #title{
-  flex:1;
-  min-width:0;
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-  opacity:.85;
-  font-weight:600;
-}
-#hint{
-  font-size:12px;
-  opacity:.6;
+  flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  opacity:.85;font-weight:600;
 }
 
-/* Main column (user messages only) */
+/* Main list */
 #main{
-  flex:1;
-  min-height:0;
-  overflow-y:auto;
-  padding:10px;
+  flex:1;min-height:0;overflow-y:auto;padding:10px;
 }
 
 /* Cards */
@@ -91,150 +75,118 @@ button { touch-action: manipulation; }
 
 /* Segmented control */
 .seg{
-  display:inline-flex;
-  border:var(--border);
-  border-radius:999px;
-  overflow:hidden;
-  margin-top:10px;
+  display:inline-flex;border:var(--border);border-radius:999px;overflow:hidden;margin-top:10px;
 }
 .seg button{
-  border:none;
-  padding:8px 12px;
-  background:#fff;
-  cursor:pointer;
-  font-size:13px;
-  min-height:36px;
+  border:none;padding:8px 12px;background:#fff;cursor:pointer;font-size:13px;min-height:36px;
 }
-.seg button.active{
-  background:rgba(0,0,0,.09);
-  font-weight:700;
-}
+.seg button.active{ background:rgba(0,0,0,.09);font-weight:700; }
 
-/* Drawer (pop-out menu) */
+/* Drawer */
 #drawerOverlay{
-  position:fixed; inset:0;
-  background:rgba(0,0,0,.35);
-  opacity:0; pointer-events:none;
-  transition:opacity .18s ease;
-  z-index:50;
+  position:fixed; inset:0;background:rgba(0,0,0,.35);
+  opacity:0; pointer-events:none; transition:opacity .18s ease; z-index:50;
 }
 #drawer{
-  position:fixed;
-  top:0; left:0;
-  height:100vh;
-  width:min(88vw, 360px);
-  background:var(--card);
-  border-right: var(--border);
+  position:fixed; top:0; left:0; height:100vh; width:min(88vw, 360px);
+  background:var(--card); border-right: var(--border);
   box-shadow: 0 10px 30px rgba(0,0,0,.25);
-  transform: translateX(-105%);
-  transition: transform .18s ease;
-  z-index:51;
-  display:flex;
-  flex-direction:column;
+  transform: translateX(-105%); transition: transform .18s ease;
+  z-index:51; display:flex; flex-direction:column;
 }
 #drawerOverlay.open{ opacity:1; pointer-events:auto; }
 #drawer.open{ transform: translateX(0); }
 
-#drawerTop{
-  padding:10px;
-  border-bottom: var(--border);
-  background:rgba(255,255,255,.95);
-  backdrop-filter: blur(10px);
-}
-#drawerTopRow1{
-  display:flex;
-  gap:10px;
-  align-items:center;
-}
+#drawerTop{ padding:10px; border-bottom: var(--border); background:rgba(255,255,255,.95); backdrop-filter: blur(10px); }
+#drawerTopRow1{ display:flex; gap:10px; align-items:center; }
 #drawerClose{
-  height:var(--tap);
-  min-width:var(--tap);
-  padding:0 12px;
-  border-radius:12px;
-  border:var(--border);
-  background:var(--card);
-  box-shadow: var(--shadow);
-  cursor:pointer;
+  height:var(--tap); min-width:var(--tap); padding:0 12px; border-radius:12px;
+  border:var(--border); background:var(--card); box-shadow: var(--shadow); cursor:pointer;
 }
-#drawerActions{
-  display:flex;
-  gap:10px;
-  justify-content:flex-end;
-  margin-top:10px;
-}
+#drawerFilters{ display:flex; flex-wrap:wrap; gap:10px 14px; padding:10px 0 0 0; }
+.chk{ display:inline-flex; align-items:center; gap:6px; font-size:13px; }
+
+#drawerActions{ display:flex; gap:10px; justify-content:flex-end; margin-top:10px; }
 .btn{
-  height:var(--tap);
-  padding:0 12px;
-  border-radius:12px;
-  border:var(--border);
-  background:var(--card);
-  box-shadow: var(--shadow);
-  cursor:pointer;
+  height:var(--tap); padding:0 12px; border-radius:12px;
+  border:var(--border); background:var(--card); box-shadow: var(--shadow); cursor:pointer;
 }
 #fileInput{ display:none; }
 
-#drawerFilters{
-  display:flex;
-  flex-wrap:wrap;
-  gap:10px 14px;
-  padding:10px 0 0 0;
-}
-.chk{
-  display:inline-flex;
-  align-items:center;
-  gap:6px;
-  font-size:13px;
-}
-
-/* Conversation list in drawer */
-#convoList{
-  flex:1;
-  min-height:0;
-  overflow-y:auto;
-  padding:10px;
-}
+#convoList{ flex:1; min-height:0; overflow-y:auto; padding:10px; }
 .convoItem{
-  padding:10px;
-  margin:8px 0;
-  border-radius: 12px;
-  border: var(--border);
-  background: var(--card);
-  box-shadow: var(--shadow);
-  cursor:pointer;
-  overflow:hidden;
-  white-space:nowrap;
-  text-overflow:ellipsis;
+  padding:10px; margin:8px 0; border-radius:12px; border:var(--border);
+  background:var(--card); box-shadow:var(--shadow); cursor:pointer;
+  overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
 }
 .convoItem.selected{ outline:2px solid rgba(0,0,0,.22); }
 
-/* Modal (assistant response + notes) */
+/* Bottom sheet modal (response + notes) */
 #modalOverlay{
-  position:fixed; inset:0;
-  background:rgba(0,0,0,.45);
-  opacity:0; pointer-events:none;
-  transition:opacity .18s ease;
-  z-index:60;
+  position:fixed; inset:0;background:rgba(0,0,0,.45);
+  opacity:0; pointer-events:none; transition:opacity .18s ease; z-index:60;
 }
 #modal{
-  position:fixed;
-  left:0; right:0;
-  bottom:0;
-  height:min(78vh, 720px);
-  background:var(--card);
-  border-top-left-radius: 18px;
-  border-top-right-radius: 18px;
+  position:fixed; left:0; right:0; bottom:0;
+  height:min(78vh, 720px); background:var(--card);
+  border-top-left-radius:18px; border-top-right-radius:18px;
   border-top: var(--border);
   box-shadow: 0 -10px 30px rgba(0,0,0,.25);
-  transform: translateY(105%);
-  transition: transform .18s ease;
-  z-index:61;
-  display:flex;
-  flex-direction:column;
+  transform: translateY(105%); transition: transform .18s ease;
+  z-index:61; display:flex; flex-direction:column;
 }
 #modalOverlay.open{ opacity:1; pointer-events:auto; }
 #modal.open{ transform: translateY(0); }
 
 #modalHeader{
+  padding:10px; display:flex; align-items:center; gap:10px;
+  border-bottom: var(--border); background:rgba(255,255,255,.95); backdrop-filter: blur(10px);
+}
+#modalClose{
+  height:var(--tap); min-width:var(--tap); padding:0 12px; border-radius:12px;
+  border:var(--border); background:var(--card); box-shadow: var(--shadow); cursor:pointer;
+}
+#modalTitle{
+  flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font-weight:700; opacity:.8;
+}
+#modalBody{ flex:1; min-height:0; overflow-y:auto; padding:10px; }
+#notesBox{
+  width:100%; min-height:110px; border-radius:14px; border:var(--border);
+  box-shadow:var(--shadow); padding:12px; resize:vertical; margin-top:10px;
+}
+
+/* Error modal (centered) */
+#errorOverlay{
+  position:fixed; inset:0;
+  background:rgba(0,0,0,.45);
+  opacity:0; pointer-events:none;
+  transition:opacity .18s ease;
+  z-index:80;
+}
+#errorModal{
+  position:fixed;
+  left:50%; top:50%;
+  transform:translate(-50%,-50%) scale(.98);
+  width:min(92vw, 520px);
+  max-height:min(80vh, 720px);
+  background:var(--card);
+  border:var(--border);
+  border-radius:18px;
+  box-shadow: 0 20px 60px rgba(0,0,0,.35);
+  opacity:0; pointer-events:none;
+  transition:opacity .18s ease, transform .18s ease;
+  z-index:81;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+#errorOverlay.open{ opacity:1; pointer-events:auto; }
+#errorModal.open{
+  opacity:1; pointer-events:auto;
+  transform:translate(-50%,-50%) scale(1);
+}
+#errorHeader{
   padding:10px;
   display:flex;
   align-items:center;
@@ -243,51 +195,27 @@ button { touch-action: manipulation; }
   background:rgba(255,255,255,.95);
   backdrop-filter: blur(10px);
 }
-#modalClose{
-  height:var(--tap);
-  min-width:var(--tap);
-  padding:0 12px;
-  border-radius:12px;
-  border:var(--border);
-  background:var(--card);
-  box-shadow: var(--shadow);
-  cursor:pointer;
-}
-#modalTitle{
+#errorTitle{
   flex:1;
-  min-width:0;
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-  font-weight:700;
-  opacity:.8;
+  font-weight:800;
+  opacity:.85;
 }
-#modalBody{
-  flex:1;
-  min-height:0;
-  overflow-y:auto;
-  padding:10px;
+#errorClose{
+  height:var(--tap); min-width:var(--tap); padding:0 12px; border-radius:12px;
+  border:var(--border); background:var(--card); box-shadow: var(--shadow); cursor:pointer;
 }
-#notesBox{
-  width:100%;
-  min-height:110px;
-  border-radius: 14px;
-  border: var(--border);
-  box-shadow: var(--shadow);
+#errorBody{
   padding:12px;
-  resize:vertical;
-  margin-top:10px;
-}
-
-/* Safer tap targets on very small screens */
-@media (max-width: 360px){
-  #drawer{ width: 92vw; }
-  .seg button{ padding:8px 10px; font-size:12px; }
+  overflow:auto;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size:12px;
 }
 
 /* Reduce motion */
 @media (prefers-reduced-motion: reduce){
-  #drawer, #drawerOverlay, #modal, #modalOverlay { transition:none; }
+  #drawer, #drawerOverlay, #modal, #modalOverlay, #errorOverlay, #errorModal { transition:none; }
 }
 </style>
 </head>
@@ -297,9 +225,7 @@ button { touch-action: manipulation; }
   <div id="topbar">
     <button id="menuBtn">☰</button>
     <div id="title">(no conversation)</div>
-    <div id="hint"></div>
   </div>
-
   <div id="main"></div>
 </div>
 
@@ -309,12 +235,9 @@ button { touch-action: manipulation; }
   <div id="drawerTop">
     <div id="drawerTopRow1">
       <button id="drawerClose">✕</button>
-      <div style="flex:1; font-weight:700; opacity:.85; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-        Menu
-      </div>
+      <div style="flex:1;font-weight:800;opacity:.85;">Menu</div>
     </div>
 
-    <!-- Move view filter + import/export to top of menu -->
     <div id="drawerFilters">
       <label class="chk"><input type="checkbox" id="fKeep" checked>Keep</label>
       <label class="chk"><input type="checkbox" id="fMaybe" checked>Maybe</label>
@@ -333,7 +256,7 @@ button { touch-action: manipulation; }
   <div id="convoList"></div>
 </aside>
 
-<!-- Modal -->
+<!-- Response modal -->
 <div id="modalOverlay"></div>
 <section id="modal" aria-hidden="true">
   <div id="modalHeader">
@@ -341,6 +264,16 @@ button { touch-action: manipulation; }
     <div id="modalTitle">Response</div>
   </div>
   <div id="modalBody"></div>
+</section>
+
+<!-- Error modal -->
+<div id="errorOverlay"></div>
+<section id="errorModal" aria-hidden="true">
+  <div id="errorHeader">
+    <div id="errorTitle">Error</div>
+    <button id="errorClose">✕</button>
+  </div>
+  <div id="errorBody"></div>
 </section>
 
 <script>
@@ -377,8 +310,6 @@ let app={
  ***********************/
 const els={
   title: document.getElementById("title"),
-  hint: document.getElementById("hint"),
-
   main: document.getElementById("main"),
 
   menuBtn: document.getElementById("menuBtn"),
@@ -403,12 +334,36 @@ const els={
   modalClose: document.getElementById("modalClose"),
   modalTitle: document.getElementById("modalTitle"),
   modalBody: document.getElementById("modalBody"),
+
+  errorOverlay: document.getElementById("errorOverlay"),
+  errorModal: document.getElementById("errorModal"),
+  errorBody: document.getElementById("errorBody"),
+  errorClose: document.getElementById("errorClose"),
 };
 
 if (app.ui?.selectedConvoKey && app.convos[app.ui.selectedConvoKey]) app.selectedConvoKey = app.ui.selectedConvoKey;
 
 /***********************
- * Keys for ratings/notes
+ * Error modal
+ ***********************/
+function showError(err, context=""){
+  const msg = (err && err.stack) ? err.stack : String(err ?? "Unknown error");
+  const extra = context ? `Context: ${context}\n\n` : "";
+  els.errorBody.textContent = extra + msg;
+  els.errorModal.classList.add("open");
+  els.errorOverlay.classList.add("open");
+  els.errorModal.setAttribute("aria-hidden","false");
+}
+function hideError(){
+  els.errorModal.classList.remove("open");
+  els.errorOverlay.classList.remove("open");
+  els.errorModal.setAttribute("aria-hidden","true");
+}
+els.errorClose.addEventListener("click", hideError);
+els.errorOverlay.addEventListener("click", hideError);
+
+/***********************
+ * Ratings / notes
  ***********************/
 function msgKey(convoKey,userId){ return `${convoKey}::${userId}`; }
 function getRating(convoKey,userId){ return app.ratings[msgKey(convoKey,userId)] || "Undefined"; }
@@ -529,7 +484,6 @@ function extractUserTurnsClaude(chatRaw){
   const msgs=Array.isArray(chatRaw?.chat_messages) ? chatRaw.chat_messages : [];
   if (!msgs.length) return [];
 
-  // best-effort "edits": dedupe by uuid, keep latest updated
   const byId=new Map();
   for (const m of msgs){
     const id=m?.uuid || "";
@@ -597,7 +551,14 @@ function pairTurns(events){
  * Import detection + normalize
  ***********************/
 function detectAndNormalizeImport(json){
-  // OpenAI ChatGPT export array with mapping
+  // If the user accidentally selects the whole export "data.json" or similar,
+  // it might include conversations.json under a key. We handle a few wrappers.
+  if (json && typeof json==="object" && !Array.isArray(json)){
+    if (Array.isArray(json.conversations)) return detectAndNormalizeImport(json.conversations);
+    if (Array.isArray(json.chats)) return detectAndNormalizeImport(json.chats);
+    if (Array.isArray(json.data)) return detectAndNormalizeImport(json.data);
+  }
+
   if (Array.isArray(json) && json.some(x=>x && typeof x==="object" && x.mapping && typeof x.mapping==="object")){
     return json.map(c=>{
       const id=c.id || c.conversation_id || c._id;
@@ -612,7 +573,6 @@ function detectAndNormalizeImport(json){
     }).filter(x=>x.key && !x.key.endsWith("undefined"));
   }
 
-  // Claude export array with chat_messages
   if (Array.isArray(json) && json.some(x=>x && typeof x==="object" && Array.isArray(x.chat_messages))){
     return json.map(c=>{
       const id=c.uuid || c.id || c.conversation_uuid || c._id;
@@ -627,14 +587,7 @@ function detectAndNormalizeImport(json){
     }).filter(x=>x.key && !x.key.endsWith("undefined"));
   }
 
-  // wrappers
-  if (json && typeof json==="object"){
-    if (Array.isArray(json.conversations)) return detectAndNormalizeImport(json.conversations);
-    if (Array.isArray(json.chats)) return detectAndNormalizeImport(json.chats);
-    if (Array.isArray(json.data)) return detectAndNormalizeImport(json.data);
-  }
-
-  throw new Error("Unsupported JSON format.");
+  throw new Error("Unsupported JSON format. Expected ChatGPT conversations.json or a Claude chats export.");
 }
 
 function upsertConversations(unifiedList){
@@ -643,7 +596,7 @@ function upsertConversations(unifiedList){
 }
 
 /***********************
- * Extract turns dispatcher
+ * Dispatcher
  ***********************/
 function extractTurns(convoUnified){
   if (!convoUnified) return [];
@@ -653,7 +606,7 @@ function extractTurns(convoUnified){
 }
 
 /***********************
- * Drawer + Modal controls
+ * Drawer + response modal
  ***********************/
 function openDrawer(){
   els.drawer.classList.add("open");
@@ -693,18 +646,23 @@ function renderConvos(){
     div.textContent=c.title;
 
     div.addEventListener("click", ()=>{
-      app.selectedConvoKey=c.key;
-      app.ui.selectedConvoKey=c.key;
-      saveMap(LS_UI, app.ui);
+      try{
+        app.selectedConvoKey=c.key;
+        app.ui.selectedConvoKey=c.key;
+        saveMap(LS_UI, app.ui);
 
-      app.selectedUserId=null;
-      app.selectedTurns=extractTurns(c);
+        app.selectedUserId=null;
+        app.selectedTurns=extractTurns(c);
 
-      els.title.textContent=c.title;
-      renderConvos();
-      renderUsers();
-      closeModal();
-      closeDrawer();
+        els.title.textContent=c.title;
+
+        renderConvos();
+        renderUsers();
+        closeModal();
+        closeDrawer();
+      }catch(e){
+        showError(e, "Selecting conversation");
+      }
     });
 
     els.convoList.appendChild(div);
@@ -718,49 +676,54 @@ function renderConvos(){
     els.title.textContent=list[0].title;
   }
 
-  if (!list.length){
-    els.title.textContent="(no conversation)";
-  }
+  if (!list.length) els.title.textContent="(no conversation)";
 }
 
 function renderUsers(){
-  els.main.innerHTML="";
-  const convoKey=app.selectedConvoKey;
-  if (!convoKey) return;
+  try{
+    els.main.innerHTML="";
+    const convoKey=app.selectedConvoKey;
+    if (!convoKey) return;
 
-  const filter=activeFilterSet();
-  const turns=(app.selectedTurns||[]).filter(t=>filter.has(getRating(convoKey,t.userId)));
+    const filter=activeFilterSet();
+    const turns=(app.selectedTurns||[]).filter(t=>filter.has(getRating(convoKey,t.userId)));
 
-  for (const t of turns){
-    const card=document.createElement("div");
-    card.className="card userCard" + (t.userId===app.selectedUserId ? " active" : "");
-    card.textContent=t.userText;
+    for (const t of turns){
+      const card=document.createElement("div");
+      card.className="card userCard" + (t.userId===app.selectedUserId ? " active" : "");
+      card.textContent=t.userText;
 
-    const seg=document.createElement("div");
-    seg.className="seg";
-    for (const opt of ["Keep","Maybe","Discard","Undefined"]){
-      const b=document.createElement("button");
-      b.type="button";
-      b.textContent=opt;
-      if (getRating(convoKey,t.userId)===opt) b.classList.add("active");
-      b.addEventListener("click",(e)=>{
-        e.stopPropagation();
-        setRating(convoKey,t.userId,opt);
-        renderUsers();
+      const seg=document.createElement("div");
+      seg.className="seg";
+      for (const opt of ["Keep","Maybe","Discard","Undefined"]){
+        const b=document.createElement("button");
+        b.type="button";
+        b.textContent=opt;
+        if (getRating(convoKey,t.userId)===opt) b.classList.add("active");
+        b.addEventListener("click",(e)=>{
+          e.stopPropagation();
+          setRating(convoKey,t.userId,opt);
+          renderUsers();
+        });
+        seg.appendChild(b);
+      }
+      card.appendChild(seg);
+
+      card.addEventListener("click", ()=>{
+        try{
+          app.selectedUserId=t.userId;
+          renderUsers();
+          renderAssistantModal(t);
+          openModal();
+        }catch(e){
+          showError(e, "Opening response modal");
+        }
       });
-      seg.appendChild(b);
+
+      els.main.appendChild(card);
     }
-
-    card.appendChild(seg);
-
-    card.addEventListener("click", ()=>{
-      app.selectedUserId=t.userId;
-      renderUsers();
-      renderAssistantModal(t);
-      openModal();
-    });
-
-    els.main.appendChild(card);
+  }catch(e){
+    showError(e, "Rendering user list");
   }
 }
 
@@ -782,55 +745,53 @@ function renderAssistantModal(turn){
 }
 
 /***********************
- * Export
- * Changes requested:
- * - user messages in export are **bold**
- * - remove User / ChatGPT labels (implicit)
- * - keep notes as italic (as before)
- * - keep date headers when date changes
+ * Export (bold user, no labels)
  ***********************/
 function exportRated(targetRating){
-  const out=[];
-  for (const c of Object.values(app.convos)){
-    const turns=extractTurns(c);
-    for (const t of turns){
-      const r=getRating(c.key, t.userId);
-      if (r!==targetRating) continue;
-      out.push({
-        time: t.userTime || 0,
-        userText: t.userText || "",
-        assistantText: t.assistantText || "",
-        notes: getNote(c.key, t.userId) || ""
-      });
-    }
-  }
-
-  out.sort((a,b)=>a.time-b.time);
-
-  let md="";
-  let lastDate=null;
-
-  for (const item of out){
-    const d=dateOnly(item.time);
-    if (d!==lastDate){
-      md += `# ${d}\n\n`;
-      lastDate=d;
+  try{
+    const out=[];
+    for (const c of Object.values(app.convos)){
+      const turns=extractTurns(c);
+      for (const t of turns){
+        const r=getRating(c.key, t.userId);
+        if (r!==targetRating) continue;
+        out.push({
+          time: t.userTime || 0,
+          userText: t.userText || "",
+          assistantText: t.assistantText || "",
+          notes: getNote(c.key, t.userId) || ""
+        });
+      }
     }
 
-    // user message bold
-    md += `**${item.userText}**\n`;
+    out.sort((a,b)=>a.time-b.time);
 
-    if (item.notes && item.notes.trim()){
+    let md="";
+    let lastDate=null;
+
+    for (const item of out){
+      const d=dateOnly(item.time);
+      if (d!==lastDate){
+        md += `# ${d}\n\n`;
+        lastDate=d;
+      }
+
+      md += `**${item.userText}**\n`;
+
+      if (item.notes && item.notes.trim()){
+        md += `---\n`;
+        md += `*${item.notes.trim()}*\n`;
+      }
+
       md += `---\n`;
-      md += `*${item.notes.trim()}*\n`;
+      md += `${item.assistantText}\n`;
+      md += `---\n\n`;
     }
 
-    md += `---\n`;
-    md += `${item.assistantText}\n`;
-    md += `---\n\n`;
+    downloadText(`export_${targetRating.toLowerCase()}.md`, md || `# (No ${targetRating} items)\n`);
+  }catch(e){
+    showError(e, "Export");
   }
-
-  downloadText(`export_${targetRating.toLowerCase()}.md`, md || `# (No ${targetRating} items)\n`);
 }
 
 /***********************
@@ -854,26 +815,37 @@ els.fileInput.addEventListener("change", async ()=>{
   els.fileInput.value="";
   if (!file) return;
 
-  const text=await file.text();
-  const json=JSON.parse(text);
+  try{
+    const text=await file.text();
+    let json;
+    try{
+      json=JSON.parse(text);
+    }catch(parseErr){
+      throw new Error("File is not valid JSON.");
+    }
 
-  const unified=detectAndNormalizeImport(json);
-  upsertConversations(unified);
+    const unified=detectAndNormalizeImport(json);
+    if (!unified.length) throw new Error("No conversations detected in this file.");
 
-  // If selected convo missing, reset
-  if (app.selectedConvoKey && !app.convos[app.selectedConvoKey]){
-    app.selectedConvoKey=null;
-    app.selectedTurns=[];
-    app.selectedUserId=null;
+    upsertConversations(unified);
+
+    // If selected convo missing, reset
+    if (app.selectedConvoKey && !app.convos[app.selectedConvoKey]){
+      app.selectedConvoKey=null;
+      app.selectedTurns=[];
+      app.selectedUserId=null;
+    }
+
+    renderConvos();
+    if (app.selectedConvoKey){
+      app.selectedTurns = extractTurns(app.convos[app.selectedConvoKey]);
+      els.title.textContent = app.convos[app.selectedConvoKey].title;
+    }
+    renderUsers();
+    closeModal();
+  }catch(e){
+    showError(e, "Import");
   }
-
-  renderConvos();
-  if (app.selectedConvoKey){
-    app.selectedTurns = extractTurns(app.convos[app.selectedConvoKey]);
-    els.title.textContent = app.convos[app.selectedConvoKey].title;
-  }
-  renderUsers();
-  closeModal();
 });
 
 els.btnExportKeep.addEventListener("click", ()=>exportRated("Keep"));
@@ -882,12 +854,16 @@ els.btnExportMaybe.addEventListener("click", ()=>exportRated("Maybe"));
 /***********************
  * Init
  ***********************/
-renderConvos();
-if (app.selectedConvoKey){
-  app.selectedTurns = extractTurns(app.convos[app.selectedConvoKey]);
-  els.title.textContent = app.convos[app.selectedConvoKey].title;
+try{
+  renderConvos();
+  if (app.selectedConvoKey){
+    app.selectedTurns = extractTurns(app.convos[app.selectedConvoKey]);
+    els.title.textContent = app.convos[app.selectedConvoKey].title;
+  }
+  renderUsers();
+}catch(e){
+  showError(e, "Init");
 }
-renderUsers();
 </script>
 </body>
 </html>
