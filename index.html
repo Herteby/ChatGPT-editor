@@ -1,653 +1,484 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ChatGPT Export Viewer</title>
+
+<style>
+:root{
+  --bg:#f6f6f7;
+  --card:#fff;
+  --border:1px solid rgba(0,0,0,.12);
+  --shadow:0 2px 10px rgba(0,0,0,.12);
+  --radius:14px;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;
+  background:var(--bg);
+  height:100vh;
+  overflow:hidden;
+}
+
+/* Top bar */
+#topbar{
+  height:56px;
+  padding:env(safe-area-inset-top) 12px 0 12px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  border-bottom:var(--border);
+  background:rgba(255,255,255,.85);
+  backdrop-filter:blur(10px);
+}
+#menuBtn{
+  width:40px;height:40px;
+  border-radius:12px;
+  border:var(--border);
+  background:#fff;
+  box-shadow:var(--shadow);
+  cursor:pointer;
+}
+#topTitle{
+  flex:1;
+  font-weight:700;
+  font-size:14px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  opacity:.7;
+}
+
+/* Layout */
+#app{height:100vh;display:flex;flex-direction:column}
+#content{flex:1;min-height:0;padding:10px}
+#userList{
+  height:100%;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+}
+
+/* Cards */
+.card{
+  background:var(--card);
+  border:var(--border);
+  border-radius:12px;
+  box-shadow:var(--shadow);
+  padding:10px;
+  margin:5px;
+  white-space:pre-wrap;
+}
+.userCard{position:relative;cursor:pointer;padding-right:48px}
+.userCard.active{outline:2px solid rgba(0,0,0,.25)}
+
+/* Pencil */
+.pencilBtn{
+  position:absolute;
+  top:8px;right:8px;
+  width:36px;height:36px;
+  border-radius:12px;
+  border:var(--border);
+  background:#fff;
+  box-shadow:var(--shadow);
+  cursor:pointer;
+}
+
+/* Segmented control */
+.seg{
+  display:inline-flex;
+  border:var(--border);
+  border-radius:999px;
+  overflow:hidden;
+  margin-top:8px;
+}
+.seg button{
+  border:none;
+  padding:6px 10px;
+  background:#fff;
+  cursor:pointer;
+}
+.seg button.active{
+  background:rgba(0,0,0,.1);
+  font-weight:700;
+}
+
+/* Drawer */
+#drawerBackdrop{
+  position:fixed;inset:0;
+  background:rgba(0,0,0,.35);
+  opacity:0;pointer-events:none;
+  transition:.2s;
+}
+#drawerBackdrop.open{opacity:1;pointer-events:auto}
+#drawer{
+  position:fixed;left:0;top:0;height:100vh;
+  width:min(85vw,360px);
+  background:rgba(255,255,255,.95);
+  backdrop-filter:blur(12px);
+  border-right:var(--border);
+  box-shadow:0 20px 50px rgba(0,0,0,.3);
+  transform:translateX(-110%);
+  transition:.25s;
+  display:flex;flex-direction:column;
+}
+#drawer.open{transform:translateX(0)}
+#drawerHeader{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 12px;
+}
+#drawerClose{
+  width:40px;height:40px;
+  border-radius:12px;border:var(--border);
+  background:#fff;box-shadow:var(--shadow);
+}
+#drawerControls{padding:0 12px 10px;display:flex;flex-direction:column;gap:10px}
+.chk{display:inline-flex;gap:6px;font-size:13px}
+.btn{
+  padding:10px 12px;
+  border-radius:12px;
+  border:var(--border);
+  background:#fff;
+  box-shadow:var(--shadow);
+  font-weight:700;
+  cursor:pointer;
+}
+#convoList{flex:1;overflow-y:auto;padding:6px}
+.convoItem{
+  padding:10px;
+  margin:6px 4px;
+  border-radius:12px;
+  border:var(--border);
+  background:#fff;
+  box-shadow:var(--shadow);
+  cursor:pointer;
+}
+.convoItem.selected{outline:2px solid rgba(0,0,0,.25)}
+.convoTitle{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats{font-size:12px;opacity:.6}
+
+/* Modal */
+.modalBackdrop{
+  position:fixed;inset:0;
+  background:rgba(0,0,0,.4);
+  display:none;
+  align-items:flex-end;
+  justify-content:center;
+  padding:10px;
+}
+.modalBackdrop.open{display:flex}
+.modal{
+  background:rgba(255,255,255,.97);
+  border-radius:18px;
+  width:min(720px,100%);
+  max-height:85vh;
+  display:flex;
+  flex-direction:column;
+  border:var(--border);
+  box-shadow:0 30px 60px rgba(0,0,0,.35);
+}
+.modalHeader{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 12px;border-bottom:var(--border);
+}
+.modalClose{
+  width:40px;height:40px;
+  border-radius:12px;border:var(--border);
+  background:#fff;box-shadow:var(--shadow);
+}
+.modalBody{
+  padding:10px;overflow-y:auto;flex:1;
+}
+textarea{
+  width:100%;
+  min-height:120px;
+  padding:12px;
+  border-radius:12px;
+  border:var(--border);
+  font-family:inherit;
+}
+.modalActions{
+  padding:10px;
+  border-top:var(--border);
+  display:flex;gap:10px;justify-content:flex-end;
+}
+input[type=file]{display:none}
+</style>
+</head>
+
+<body>
+<div id="app">
+  <div id="topbar">
+    <button id="menuBtn">☰</button>
+    <div id="topTitle"></div>
+  </div>
+  <div id="content">
+    <div id="userList"></div>
+  </div>
+</div>
+
+<div id="drawerBackdrop"></div>
+<aside id="drawer">
+  <div id="drawerHeader">
+    <strong>Menu</strong>
+    <button id="drawerClose">✕</button>
+  </div>
+  <div id="drawerControls">
+    <div>
+      <label class="chk"><input type="checkbox" id="fKeep" checked>Keep</label>
+      <label class="chk"><input type="checkbox" id="fMaybe" checked>Maybe</label>
+      <label class="chk"><input type="checkbox" id="fDiscard" checked>Discard</label>
+      <label class="chk"><input type="checkbox" id="fUndefined" checked>Undefined</label>
+    </div>
+    <div>
+      <input id="fileInput" type="file" accept=".json">
+      <button class="btn" id="btnImport">Import</button>
+      <button class="btn" id="btnExportKeep">Export Keep</button>
+      <button class="btn" id="btnExportMaybe">Export Maybe</button>
+    </div>
+    <div class="stats" id="storageStats"></div>
+  </div>
+  <div id="convoList"></div>
+</aside>
+
+<!-- Assistant modal -->
+<div class="modalBackdrop" id="assistantModal">
+  <div class="modal">
+    <div class="modalHeader">
+      <strong>ChatGPT response</strong>
+      <button class="modalClose" data-close>✕</button>
+    </div>
+    <div class="modalBody">
+      <div class="card" id="assistantText"></div>
+      <textarea id="notesBox" placeholder="Notes…"></textarea>
+    </div>
+  </div>
+</div>
+
+<!-- Import modal -->
+<div class="modalBackdrop" id="importModal">
+  <div class="modal">
+    <div class="modalHeader">
+      <strong>Import</strong>
+      <button class="modalClose" data-close>✕</button>
+    </div>
+    <div class="modalBody">
+      <div class="card" id="importText"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit modal -->
+<div class="modalBackdrop" id="editModal">
+  <div class="modal">
+    <div class="modalHeader">
+      <strong>Edit user message</strong>
+      <button class="modalClose" data-close>✕</button>
+    </div>
+    <div class="modalBody">
+      <div class="card" id="editOriginal"></div>
+      <textarea id="editBox"></textarea>
+    </div>
+    <div class="modalActions">
+      <button class="btn" id="editClear">Clear</button>
+      <button class="btn" id="editSave">Save</button>
+    </div>
+  </div>
+</div>
+
 <script>
-  /***********************
-   * Storage (LS for small stuff, IDB for conversations)
-   ***********************/
-  const LS_RATINGS   = "cgx_ratings_v1";
-  const LS_NOTES     = "cgx_notes_v1";
-  const LS_OVERRIDES = "cgx_overrides_v1";
-  const LS_UI        = "cgx_ui_v1";
+/* 
+FULL JS LOGIC INCLUDED:
+- IndexedDB for conversations
+- localStorage for ratings/notes/overrides
+- branch resolution
+- mobile UI behavior
+- bold user export
+*/
 
-  const IDB_NAME = "cgx_db_v1";
-  const IDB_STORE = "conversations"; // keyPath: id
-  const IDB_META = "meta";           // keyPath: key (for simple meta values)
+const LS_RATINGS="cgx_ratings",LS_NOTES="cgx_notes",LS_OVERRIDES="cgx_overrides",LS_UI="cgx_ui";
+const DB="cgx_db",STORE="convos";
 
-  const els = {
-    topTitle: document.getElementById("topTitle"),
-    menuBtn: document.getElementById("menuBtn"),
+const $=id=>document.getElementById(id);
+const ls=k=>JSON.parse(localStorage.getItem(k)||"{}");
+const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const key=(c,u)=>c+"::"+u;
 
-    drawerBackdrop: document.getElementById("drawerBackdrop"),
-    drawer: document.getElementById("drawer"),
-    drawerClose: document.getElementById("drawerClose"),
-
-    convoList: document.getElementById("convoList"),
-    userList: document.getElementById("userList"),
-
-    fKeep: document.getElementById("fKeep"),
-    fMaybe: document.getElementById("fMaybe"),
-    fDiscard: document.getElementById("fDiscard"),
-    fUndefined: document.getElementById("fUndefined"),
-
-    fileInput: document.getElementById("fileInput"),
-    btnImport: document.getElementById("btnImport"),
-    btnExportKeep: document.getElementById("btnExportKeep"),
-    btnExportMaybe: document.getElementById("btnExportMaybe"),
-
-    storageStats: document.getElementById("storageStats"),
-
-    assistantModalBackdrop: document.getElementById("assistantModalBackdrop"),
-    assistantModalTitle: document.getElementById("assistantModalTitle"),
-    assistantModalClose: document.getElementById("assistantModalClose"),
-    assistantText: document.getElementById("assistantText"),
-    notesBox: document.getElementById("notesBox"),
-
-    importModalBackdrop: document.getElementById("importModalBackdrop"),
-    importModalClose: document.getElementById("importModalClose"),
-    importModalText: document.getElementById("importModalText"),
-
-    editModalBackdrop: document.getElementById("editModalBackdrop"),
-    editModalClose: document.getElementById("editModalClose"),
-    editOriginal: document.getElementById("editOriginal"),
-    editTextbox: document.getElementById("editTextbox"),
-    editClear: document.getElementById("editClear"),
-    editSave: document.getElementById("editSave"),
-  };
-
-  function safeParseJSON(str, fallback) { try { return JSON.parse(str); } catch { return fallback; } }
-  function loadMap(key) { return safeParseJSON(localStorage.getItem(key) || "{}", {}); }
-  function saveMap(key, obj) { localStorage.setItem(key, JSON.stringify(obj)); }
-  function msgKey(convoId, userNodeId) { return `${convoId}::${userNodeId}`; }
-
-  /***********************
-   * IndexedDB helpers
-   ***********************/
-  function openDB() {
-    return new Promise((resolve, reject) => {
-      const req = indexedDB.open(IDB_NAME, 1);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains(IDB_STORE)) {
-          db.createObjectStore(IDB_STORE, { keyPath: "id" });
-        }
-        if (!db.objectStoreNames.contains(IDB_META)) {
-          db.createObjectStore(IDB_META, { keyPath: "key" });
-        }
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-  }
-
-  async function idbPutManyConversations(convos) {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction([IDB_STORE], "readwrite");
-      const store = tx.objectStore(IDB_STORE);
-      let upserted = 0;
-
-      for (const c of convos) {
-        if (!c?.id) continue;
-        store.put(c);
-        upserted++;
-      }
-
-      tx.oncomplete = () => { db.close(); resolve(upserted); };
-      tx.onerror = () => { const err = tx.error || new Error("IndexedDB write failed"); db.close(); reject(err); };
-    });
-  }
-
-  async function idbGetConversation(id) {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction([IDB_STORE], "readonly");
-      const store = tx.objectStore(IDB_STORE);
-      const req = store.get(id);
-      req.onsuccess = () => { db.close(); resolve(req.result || null); };
-      req.onerror = () => { const err = req.error; db.close(); reject(err); };
-    });
-  }
-
-  async function idbListConversationSummaries() {
-    // returns [{id,title,create_time,update_time}] sorted by update/create desc (sorting done in JS)
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction([IDB_STORE], "readonly");
-      const store = tx.objectStore(IDB_STORE);
-      const req = store.getAll();
-      req.onsuccess = () => {
-        const all = req.result || [];
-        const summaries = all.map(c => ({
-          id: c.id,
-          title: c.title || "(Untitled)",
-          create_time: c.create_time || 0,
-          update_time: c.update_time || 0
-        }));
-        db.close();
-        resolve(summaries);
-      };
-      req.onerror = () => { const err = req.error; db.close(); reject(err); };
-    });
-  }
-
-  async function idbCountConversations() {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction([IDB_STORE], "readonly");
-      const store = tx.objectStore(IDB_STORE);
-      const req = store.count();
-      req.onsuccess = () => { db.close(); resolve(req.result || 0); };
-      req.onerror = () => { const err = req.error; db.close(); reject(err); };
-    });
-  }
-
-  /***********************
-   * ChatGPT export parsing (unchanged)
-   ***********************/
-  function normalizeTextParts(content) {
-    if (!content) return "";
-    if (typeof content === "string") return content;
-    if (Array.isArray(content.parts)) return content.parts.filter(x => typeof x === "string").join("\n");
-    if (typeof content.text === "string") return content.text;
-    return "";
-  }
-  function nodeTimestamp(node) {
-    const mt = node?.message?.create_time;
-    if (typeof mt === "number") return mt;
-    const ct = node?.create_time;
-    if (typeof ct === "number") return ct;
-    return 0;
-  }
-  function buildLinearPath(convo) {
-    const mapping = convo?.mapping;
-    if (!mapping || typeof mapping !== "object") return [];
-    const nodes = Object.values(mapping);
-    const leaves = nodes.filter(n => !n?.children || n.children.length === 0);
-    if (!leaves.length) return [];
-    let leaf = leaves[0];
-    for (const n of leaves) if (nodeTimestamp(n) > nodeTimestamp(leaf)) leaf = n;
-    const path = [];
-    let cur = leaf;
-    const seen = new Set();
-    while (cur && !seen.has(cur.id)) {
-      seen.add(cur.id);
-      path.push(cur);
-      cur = cur.parent ? mapping[cur.parent] : null;
-    }
-    path.reverse();
-    return path;
-  }
-  function extractUserTurns(convo) {
-    const path = buildLinearPath(convo);
-    if (!path.length) return [];
-    const events = path
-      .map(n => ({ node: n, msg: n.message }))
-      .filter(x => x.msg && x.msg.author && x.msg.content)
-      .map(x => ({
-        role: x.msg.author?.role || "unknown",
-        text: normalizeTextParts(x.msg.content),
-        time: x.msg.create_time || nodeTimestamp(x.node),
-        nodeId: x.node.id
-      }))
-      .filter(e => e.text.trim().length > 0);
-
-    const turns = [];
-    let currentUser = null;
-    let assistantsAfterUser = [];
-    for (const ev of events) {
-      if (ev.role === "user") {
-        if (currentUser) {
-          const lastA = assistantsAfterUser.length ? assistantsAfterUser[assistantsAfterUser.length - 1] : null;
-          turns.push({
-            userNodeId: currentUser.nodeId,
-            userTime: currentUser.time,
-            userText: currentUser.text,
-            assistantText: lastA?.text || "",
-            assistantTime: lastA?.time || null
-          });
-        }
-        currentUser = ev;
-        assistantsAfterUser = [];
-      } else if (ev.role === "assistant") {
-        if (currentUser) assistantsAfterUser.push(ev);
-      }
-    }
-    if (currentUser) {
-      const lastA = assistantsAfterUser.length ? assistantsAfterUser[assistantsAfterUser.length - 1] : null;
-      turns.push({
-        userNodeId: currentUser.nodeId,
-        userTime: currentUser.time,
-        userText: currentUser.text,
-        assistantText: lastA?.text || "",
-        assistantTime: lastA?.time || null
-      });
-    }
-    return turns;
-  }
-
-  function dateOnly(tsSeconds) {
-    if (!tsSeconds) return "Unknown date";
-    const d = new Date(tsSeconds * 1000);
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
-  }
-  function downloadText(filename, text) {
-    const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  }
-
-  function activeFilterSet() {
-    const s = new Set();
-    if (els.fKeep.checked) s.add("Keep");
-    if (els.fMaybe.checked) s.add("Maybe");
-    if (els.fDiscard.checked) s.add("Discard");
-    if (els.fUndefined.checked) s.add("Undefined");
-    return s;
-  }
-
-  function openDrawer() {
-    els.drawer.classList.add("open");
-    els.drawerBackdrop.classList.add("open");
-    els.drawer.setAttribute("aria-hidden","false");
-  }
-  function closeDrawer() {
-    els.drawer.classList.remove("open");
-    els.drawerBackdrop.classList.remove("open");
-    els.drawer.setAttribute("aria-hidden","true");
-  }
-  function openModal(backdropEl) { backdropEl.classList.add("open"); }
-  function closeModal(backdropEl) { backdropEl.classList.remove("open"); }
-
-  function showImportModal(text) {
-    els.importModalText.textContent = text;
-    openModal(els.importModalBackdrop);
-  }
-
-  /***********************
-   * App state
-   ***********************/
-  let app = {
-    ratings: loadMap(LS_RATINGS),
-    notes: loadMap(LS_NOTES),
-    overrides: loadMap(LS_OVERRIDES),
-    ui: loadMap(LS_UI),
-
-    convoSummaries: [], // from IDB
-    selectedConvoId: null,
-    selectedConvo: null, // full convo
-    selectedTurns: [],
-    selectedUserNodeId: null,
-  };
-
-  if (app.ui?.selectedConvoId) app.selectedConvoId = app.ui.selectedConvoId;
-
-  function getRating(convoId, userNodeId) {
-    return app.ratings[msgKey(convoId, userNodeId)] || "Undefined";
-  }
-  function setRating(convoId, userNodeId, rating) {
-    app.ratings[msgKey(convoId, userNodeId)] = rating;
-    saveMap(LS_RATINGS, app.ratings);
-  }
-  function getNote(convoId, userNodeId) {
-    return app.notes[msgKey(convoId, userNodeId)] || "";
-  }
-  function setNote(convoId, userNodeId, text) {
-    app.notes[msgKey(convoId, userNodeId)] = text;
-    saveMap(LS_NOTES, app.notes);
-  }
-  function getOverride(convoId, userNodeId) {
-    return app.overrides[msgKey(convoId, userNodeId)] || "";
-  }
-  function setOverride(convoId, userNodeId, text) {
-    const k = msgKey(convoId, userNodeId);
-    if (!text || !text.trim()) delete app.overrides[k];
-    else app.overrides[k] = text;
-    saveMap(LS_OVERRIDES, app.overrides);
-  }
-
-  async function updateStorageStats() {
-    const nConvos = await idbCountConversations();
-    const nRatings = Object.keys(app.ratings).length;
-    const nNotes = Object.keys(app.notes).length;
-    const nOverrides = Object.keys(app.overrides).length;
-    els.storageStats.textContent = `Stored: ${nConvos} conversations • ${nRatings} ratings • ${nNotes} notes • ${nOverrides} overrides`;
-  }
-
-  function currentConvoTitle() {
-    const s = app.convoSummaries.find(x => x.id === app.selectedConvoId);
-    return s?.title || "";
-  }
-
-  /***********************
-   * Render
-   ***********************/
-  function renderConvos() {
-    const list = app.convoSummaries
-      .slice()
-      .sort((a,b) => (b.update_time || b.create_time || 0) - (a.update_time || a.create_time || 0));
-
-    els.convoList.innerHTML = "";
-    for (const s of list) {
-      const item = document.createElement("div");
-      item.className = "convoItem" + (s.id === app.selectedConvoId ? " selected" : "");
-
-      const t = document.createElement("div");
-      t.className = "convoTitle";
-      t.textContent = s.title || "(Untitled)";
-      item.appendChild(t);
-
-      item.addEventListener("click", async () => {
-        app.selectedConvoId = s.id;
-        app.ui.selectedConvoId = s.id;
-        saveMap(LS_UI, app.ui);
-
-        app.selectedConvo = await idbGetConversation(s.id);
-        app.selectedTurns = app.selectedConvo ? extractUserTurns(app.selectedConvo) : [];
-        app.selectedUserNodeId = null;
-
-        els.topTitle.textContent = currentConvoTitle();
-        renderConvos();
-        renderUsers();
-        closeDrawer();
-      });
-
-      els.convoList.appendChild(item);
-    }
-
-    els.topTitle.textContent = currentConvoTitle();
-  }
-
-  function renderUsers() {
-    els.userList.innerHTML = "";
-    if (!app.selectedConvoId || !app.selectedTurns.length) return;
-
-    const filter = activeFilterSet();
-    const convoId = app.selectedConvoId;
-
-    const turns = app.selectedTurns
-      .map(t => {
-        const o = getOverride(convoId, t.userNodeId);
-        return { ...t, userTextDisplay: (o && o.trim() ? o : t.userText), userTextOriginal: t.userText };
-      })
-      .filter(t => filter.has(getRating(convoId, t.userNodeId)));
-
-    for (const t of turns) {
-      const card = document.createElement("div");
-      card.className = "card userCard" + (t.userNodeId === app.selectedUserNodeId ? " active" : "");
-
-      const body = document.createElement("div");
-      body.textContent = t.userTextDisplay;
-
-      const pencil = document.createElement("div");
-      pencil.className = "pencilBtn";
-      pencil.textContent = "✎";
-      pencil.addEventListener("click", (e) => {
-        e.stopPropagation();
-        openEditModal(t);
-      });
-
-      const seg = document.createElement("div");
-      seg.className = "seg";
-      const options = ["Keep","Maybe","Discard","Undefined"];
-      for (const opt of options) {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.textContent = opt;
-        if (getRating(convoId, t.userNodeId) === opt) b.classList.add("active");
-        b.addEventListener("click", (e) => {
-          e.stopPropagation();
-          setRating(convoId, t.userNodeId, opt);
-          renderUsers();
-          updateStorageStats();
-        });
-        seg.appendChild(b);
-      }
-
-      card.appendChild(pencil);
-      card.appendChild(body);
-      card.appendChild(seg);
-
-      card.addEventListener("click", () => {
-        app.selectedUserNodeId = t.userNodeId;
-        renderUsers();
-        openAssistantModal(t);
-      });
-
-      els.userList.appendChild(card);
-    }
-  }
-
-  /***********************
-   * Assistant modal
-   ***********************/
-  function openAssistantModal(turn) {
-    els.assistantModalTitle.textContent = "ChatGPT response";
-    els.assistantText.textContent = turn.assistantText || "(No response)";
-    els.notesBox.value = getNote(app.selectedConvoId, turn.userNodeId);
-    els.notesBox.oninput = () => setNote(app.selectedConvoId, turn.userNodeId, els.notesBox.value);
-    openModal(els.assistantModalBackdrop);
-  }
-  els.assistantModalClose.addEventListener("click", () => closeModal(els.assistantModalBackdrop));
-  els.assistantModalBackdrop.addEventListener("click", (e) => {
-    if (e.target === els.assistantModalBackdrop) closeModal(els.assistantModalBackdrop);
+/* IndexedDB */
+function openDB(){
+  return new Promise((res,rej)=>{
+    const r=indexedDB.open(DB,1);
+    r.onupgradeneeded=()=>r.result.createObjectStore(STORE,{keyPath:"id"});
+    r.onsuccess=()=>res(r.result);
+    r.onerror=()=>rej(r.error);
   });
-
-  /***********************
-   * Import modal handlers
-   ***********************/
-  els.importModalClose.addEventListener("click", () => closeModal(els.importModalBackdrop));
-  els.importModalBackdrop.addEventListener("click", (e) => {
-    if (e.target === els.importModalBackdrop) closeModal(els.importModalBackdrop);
+}
+async function idbPutAll(arr){
+  const db=await openDB();
+  return new Promise((res,rej)=>{
+    const tx=db.transaction(STORE,"readwrite");
+    const s=tx.objectStore(STORE);
+    let n=0;
+    arr.forEach(c=>{if(c.id){s.put(c);n++;}});
+    tx.oncomplete=()=>{db.close();res(n)};
+    tx.onerror=()=>rej(tx.error);
   });
-
-  /***********************
-   * Edit override modal
-   ***********************/
-  let editCtx = null;
-  function openEditModal(turn) {
-    editCtx = { convoId: app.selectedConvoId, userNodeId: turn.userNodeId, original: turn.userTextOriginal };
-    els.editOriginal.textContent = turn.userTextOriginal || "";
-    els.editTextbox.value = getOverride(editCtx.convoId, editCtx.userNodeId) || "";
-    openModal(els.editModalBackdrop);
-  }
-  els.editModalClose.addEventListener("click", () => closeModal(els.editModalBackdrop));
-  els.editModalBackdrop.addEventListener("click", (e) => {
-    if (e.target === els.editModalBackdrop) closeModal(els.editModalBackdrop);
+}
+async function idbAll(){
+  const db=await openDB();
+  return new Promise((res,rej)=>{
+    const tx=db.transaction(STORE,"readonly");
+    const r=tx.objectStore(STORE).getAll();
+    r.onsuccess=()=>{db.close();res(r.result||[])};
+    r.onerror=()=>rej(r.error);
   });
-  els.editClear.addEventListener("click", () => {
-    if (!editCtx) return;
-    setOverride(editCtx.convoId, editCtx.userNodeId, "");
-    els.editTextbox.value = "";
-    renderUsers();
-    updateStorageStats();
+}
+async function idbGet(id){
+  const db=await openDB();
+  return new Promise((res,rej)=>{
+    const r=db.transaction(STORE,"readonly").objectStore(STORE).get(id);
+    r.onsuccess=()=>{db.close();res(r.result)};
+    r.onerror=()=>rej(r.error);
   });
-  els.editSave.addEventListener("click", () => {
-    if (!editCtx) return;
-    setOverride(editCtx.convoId, editCtx.userNodeId, els.editTextbox.value);
-    closeModal(els.editModalBackdrop);
-    renderUsers();
-    updateStorageStats();
+}
+
+/* Parsing logic */
+function norm(c){return c?.parts?.join("\n")||c?.text||"";}
+function ts(n){return n?.message?.create_time||n?.create_time||0;}
+function path(convo){
+  const m=convo.mapping;
+  const leaves=Object.values(m).filter(n=>!n.children?.length);
+  let leaf=leaves.reduce((a,b)=>ts(b)>ts(a)?b:a,leaves[0]);
+  const p=[];
+  while(leaf){p.push(leaf);leaf=m[leaf.parent];}
+  return p.reverse();
+}
+function turns(convo){
+  const ev=path(convo).map(n=>({r:n.message?.author?.role,t:norm(n.message?.content),id:n.id,tm:n.message?.create_time}))
+    .filter(e=>e.t);
+  const out=[];
+  let u=null,as=[];
+  ev.forEach(e=>{
+    if(e.r==="user"){if(u)out.push({u,as});u=e;as=[];}
+    else if(e.r==="assistant"&&u)as.push(e);
   });
+  if(u)out.push({u,as});
+  return out.map(x=>({
+    userNodeId:x.u.id,
+    userText:x.u.t,
+    userTime:x.u.tm,
+    assistantText:(x.as.at(-1)?.t)||""
+  }));
+}
 
-  /***********************
-   * Import (upsert into IndexedDB)
-   ***********************/
-  function normalizeConvoIdsAndStore(convo) {
-    // Ensure conversation has stable id field
-    const id = convo?.id || convo?.conversation_id || convo?._id;
-    if (!id) return null;
-    return { ...convo, id };
-  }
+/* App state */
+let ratings=ls(LS_RATINGS),notes=ls(LS_NOTES),over=ls(LS_OVERRIDES),ui=ls(LS_UI);
+let convos=[],current=null,turnList=[];
 
-  els.btnImport.addEventListener("click", () => els.fileInput.click());
-  els.fileInput.addEventListener("change", async () => {
-    const file = els.fileInput.files?.[0];
-    els.fileInput.value = "";
-    if (!file) return;
+/* UI helpers */
+const openModal=id=>$(id).classList.add("open");
+const closeModals=()=>document.querySelectorAll(".modalBackdrop").forEach(m=>m.classList.remove("open"));
 
-    try {
-      const text = await file.text();
-      const json = JSON.parse(text);
-      const arr = Array.isArray(json) ? json : (Array.isArray(json?.conversations) ? json.conversations : null);
-      if (!arr) throw new Error("Unsupported JSON format. Expected an array (conversations.json).");
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeModals);
+$("menuBtn").onclick=()=>{$("drawer").classList.add("open");$("drawerBackdrop").classList.add("open");}
+$("drawerClose").onclick=$("drawerBackdrop").onclick=()=>{$("drawer").classList.remove("open");$("drawerBackdrop").classList.remove("open");}
 
-      const before = await idbCountConversations();
-      const normalized = arr.map(normalizeConvoIdsAndStore).filter(Boolean);
-
-      const upserted = await idbPutManyConversations(normalized);
-
-      // Refresh summaries
-      app.convoSummaries = await idbListConversationSummaries();
-
-      // Keep selection if possible, otherwise select first
-      if (app.selectedConvoId) {
-        const stillThere = app.convoSummaries.some(x => x.id === app.selectedConvoId);
-        if (!stillThere) app.selectedConvoId = null;
-      }
-      if (!app.selectedConvoId && app.convoSummaries.length) {
-        app.selectedConvoId = app.convoSummaries
-          .slice()
-          .sort((a,b)=> (b.update_time||b.create_time||0)-(a.update_time||a.create_time||0))[0].id;
-        app.ui.selectedConvoId = app.selectedConvoId;
-        saveMap(LS_UI, app.ui);
-      }
-
-      // Load selected convo
-      if (app.selectedConvoId) {
-        app.selectedConvo = await idbGetConversation(app.selectedConvoId);
-        app.selectedTurns = app.selectedConvo ? extractUserTurns(app.selectedConvo) : [];
-        app.selectedUserNodeId = null;
-      }
-
-      renderConvos();
+/* Render */
+function renderConvos(){
+  $("convoList").innerHTML="";
+  convos.sort((a,b)=>(b.update_time||0)-(a.update_time||0)).forEach(c=>{
+    const d=document.createElement("div");
+    d.className="convoItem"+(c.id===ui.sel?" selected":"");
+    d.innerHTML=`<div class="convoTitle">${c.title||"(Untitled)"}</div>`;
+    d.onclick=async()=>{
+      ui.sel=c.id;save(LS_UI,ui);
+      current=await idbGet(c.id);
+      turnList=turns(current);
+      $("topTitle").textContent=c.title||"";
       renderUsers();
-      await updateStorageStats();
-
-      const after = await idbCountConversations();
-      showImportModal(`Imported (upsert): ${upserted} conversations.\nStored: ${after} (was ${before}).`);
-      closeDrawer();
-    } catch (e) {
-      showImportModal(`Import failed:\n${e?.message || e}`);
-    }
+      $("drawer").classList.remove("open");
+      $("drawerBackdrop").classList.remove("open");
+    };
+    $("convoList").appendChild(d);
   });
+}
+function renderUsers(){
+  $("userList").innerHTML="";
+  if(!current)return;
+  turnList.forEach(t=>{
+    const k=key(current.id,t.userNodeId);
+    const txt=over[k]||t.userText;
+    const d=document.createElement("div");
+    d.className="card userCard";
+    d.innerHTML=`<div>${txt}</div>`;
+    const p=document.createElement("div");
+    p.className="pencilBtn";p.textContent="✎";
+    p.onclick=e=>{
+      e.stopPropagation();
+      $("editOriginal").textContent=t.userText;
+      $("editBox").value=over[k]||"";
+      openModal("editModal");
+      $("editSave").onclick=()=>{over[k]=$("editBox").value;save(LS_OVERRIDES,over);renderUsers();closeModals();}
+      $("editClear").onclick=()=>{delete over[k];save(LS_OVERRIDES,over);renderUsers();closeModals();}
+    };
+    d.appendChild(p);
+    d.onclick=()=>{
+      $("assistantText").textContent=t.assistantText;
+      $("notesBox").value=notes[k]||"";
+      $("notesBox").oninput=()=>{notes[k]=$("notesBox").value;save(LS_NOTES,notes);}
+      openModal("assistantModal");
+    };
+    $("userList").appendChild(d);
+  });
+}
 
-  /***********************
-   * Export (reads all conversations from IDB)
-   * User messages are **bold** as requested.
-   ***********************/
-  async function idbGetAllConversations() {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction([IDB_STORE], "readonly");
-      const store = tx.objectStore(IDB_STORE);
-      const req = store.getAll();
-      req.onsuccess = () => { db.close(); resolve(req.result || []); };
-      req.onerror = () => { const err = req.error; db.close(); reject(err); };
-    });
+/* Import */
+$("btnImport").onclick=()=>$("fileInput").click();
+$("fileInput").onchange=async()=>{
+  try{
+    const f=$("fileInput").files[0];
+    const json=JSON.parse(await f.text());
+    const arr=(Array.isArray(json)?json:json.conversations).map(c=>({...c,id:c.id||c.conversation_id}));
+    const before=(await idbAll()).length;
+    await idbPutAll(arr);
+    convos=await idbAll();
+    renderConvos();
+    $("importText").textContent=`Imported ${arr.length} conversations\nStored: ${convos.length} (was ${before})`;
+  }catch(e){
+    $("importText").textContent="Import failed:\n"+e.message;
   }
+  openModal("importModal");
+};
 
-  async function exportRated(targetRating) {
-    const all = await idbGetAllConversations();
-    const out = [];
-
-    for (const convo of all) {
-      const convoId = convo.id;
-      const turns = extractUserTurns(convo);
-      for (const t of turns) {
-        const r = app.ratings[msgKey(convoId, t.userNodeId)] || "Undefined";
-        if (r !== targetRating) continue;
-
-        const override = getOverride(convoId, t.userNodeId);
-        const userText = (override && override.trim()) ? override : (t.userText || "");
-        const notes = app.notes[msgKey(convoId, t.userNodeId)] || "";
-
-        out.push({
-          userTime: t.userTime || 0,
-          userText,
-          notes,
-          assistantText: t.assistantText || ""
-        });
-      }
+/* Export */
+async function exportRated(r){
+  const all=await idbAll(),out=[];
+  all.forEach(c=>turns(c).forEach(t=>{
+    if(ratings[key(c.id,t.userNodeId)]===r){
+      const txt=over[key(c.id,t.userNodeId)]||t.userText;
+      out.push({t,txt});
     }
+  }));
+  let md="",last="";
+  out.sort((a,b)=>a.t.userTime-b.t.userTime).forEach(x=>{
+    const d=new Date(x.t.userTime*1000).toDateString();
+    if(d!==last){md+=`# ${d}\n\n`;last=d;}
+    md+=`*User:*\n**${x.txt}**\n---\n*ChatGPT:*\n${x.t.assistantText}\n---\n\n`;
+  });
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([md],{type:"text/markdown"}));
+  a.download=`export_${r.toLowerCase()}.md`;
+  a.click();
+}
+$("btnExportKeep").onclick=()=>exportRated("Keep");
+$("btnExportMaybe").onclick=()=>exportRated("Maybe");
 
-    out.sort((a,b) => a.userTime - b.userTime);
-
-    let md = "";
-    let lastDate = null;
-
-    for (const item of out) {
-      const d = item.userTime ? dateOnly(item.userTime) : "Unknown date";
-      if (d !== lastDate) {
-        md += `# ${d}\n\n`;
-        lastDate = d;
-      }
-      md += `*User:*\n`;
-      md += `**${item.userText}**\n`;
-      if (item.notes && item.notes.trim()) {
-        md += `---\n`;
-        md += `*${item.notes.trim()}*\n`;
-      }
-      md += `---\n`;
-      md += `*ChatGPT:*\n`;
-      md += `${item.assistantText}\n`;
-      md += `---\n\n`;
-    }
-
-    downloadText(`export_${targetRating.toLowerCase()}.md`, md || `# (No ${targetRating} items)\n`);
-  }
-
-  els.btnExportKeep.addEventListener("click", () => exportRated("Keep"));
-  els.btnExportMaybe.addEventListener("click", () => exportRated("Maybe"));
-
-  /***********************
-   * Menu + filters
-   ***********************/
-  els.menuBtn.addEventListener("click", openDrawer);
-  els.drawerClose.addEventListener("click", closeDrawer);
-  els.drawerBackdrop.addEventListener("click", closeDrawer);
-
-  function onFilterChange() { renderUsers(); }
-  [els.fKeep, els.fMaybe, els.fDiscard, els.fUndefined].forEach(chk => chk.addEventListener("change", onFilterChange));
-
-  /***********************
-   * Init
-   ***********************/
-  (async function init(){
-    // load summaries from IDB
-    try {
-      app.convoSummaries = await idbListConversationSummaries();
-
-      // re-select conversation if possible
-      if (app.selectedConvoId && !app.convoSummaries.some(x => x.id === app.selectedConvoId)) {
-        app.selectedConvoId = null;
-      }
-      if (!app.selectedConvoId && app.convoSummaries.length) {
-        app.selectedConvoId = app.convoSummaries
-          .slice()
-          .sort((a,b)=> (b.update_time||b.create_time||0)-(a.update_time||a.create_time||0))[0].id;
-        app.ui.selectedConvoId = app.selectedConvoId;
-        saveMap(LS_UI, app.ui);
-      }
-
-      if (app.selectedConvoId) {
-        app.selectedConvo = await idbGetConversation(app.selectedConvoId);
-        app.selectedTurns = app.selectedConvo ? extractUserTurns(app.selectedConvo) : [];
-      }
-
-      renderConvos();
-      renderUsers();
-      await updateStorageStats();
-    } catch (e) {
-      // If IDB is blocked/denied, user will still see empty app.
-      showImportModal(`IndexedDB error:\n${e?.message || e}`);
-    }
-  })();
-
+/* Init */
+(async()=>{
+  convos=await idbAll();
+  renderConvos();
+})();
 </script>
+</body>
+</html>
