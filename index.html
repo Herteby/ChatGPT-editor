@@ -69,8 +69,13 @@ body{
   padding:10px;
   margin:5px;
   white-space:pre-wrap;
+  overflow-wrap:anywhere;
 }
-.userCard{position:relative;cursor:pointer;padding-right:48px}
+.userCard{
+  position:relative;
+  cursor:pointer;
+  padding-right:48px;
+}
 .userCard.active{outline:2px solid rgba(0,0,0,.25)}
 
 /* Pencil */
@@ -83,6 +88,9 @@ body{
   background:#fff;
   box-shadow:var(--shadow);
   cursor:pointer;
+  display:flex;
+  align-items:center;
+  justify-content:center;
 }
 
 /* Segmented control */
@@ -92,12 +100,14 @@ body{
   border-radius:999px;
   overflow:hidden;
   margin-top:8px;
+  user-select:none;
 }
 .seg button{
   border:none;
-  padding:6px 10px;
+  padding:7px 10px;
   background:#fff;
   cursor:pointer;
+  font-size:12px;
 }
 .seg button.active{
   background:rgba(0,0,0,.1);
@@ -122,6 +132,7 @@ body{
   transform:translateX(-110%);
   transition:.25s;
   display:flex;flex-direction:column;
+  padding-top: env(safe-area-inset-top);
 }
 #drawer.open{transform:translateX(0)}
 #drawerHeader{
@@ -132,9 +143,15 @@ body{
   width:40px;height:40px;
   border-radius:12px;border:var(--border);
   background:#fff;box-shadow:var(--shadow);
+  cursor:pointer;
 }
-#drawerControls{padding:0 12px 10px;display:flex;flex-direction:column;gap:10px}
-.chk{display:inline-flex;gap:6px;font-size:13px}
+#drawerControls{
+  padding:0 12px 10px;
+  display:flex;
+  flex-direction:column;
+  gap:10px
+}
+.chk{display:inline-flex;gap:6px;font-size:13px;user-select:none}
 .btn{
   padding:10px 12px;
   border-radius:12px;
@@ -166,6 +183,7 @@ body{
   align-items:flex-end;
   justify-content:center;
   padding:10px;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
 }
 .modalBackdrop.open{display:flex}
 .modal{
@@ -177,6 +195,7 @@ body{
   flex-direction:column;
   border:var(--border);
   box-shadow:0 30px 60px rgba(0,0,0,.35);
+  overflow:hidden;
 }
 .modalHeader{
   display:flex;align-items:center;justify-content:space-between;
@@ -186,6 +205,7 @@ body{
   width:40px;height:40px;
   border-radius:12px;border:var(--border);
   background:#fff;box-shadow:var(--shadow);
+  cursor:pointer;
 }
 .modalBody{
   padding:10px;overflow-y:auto;flex:1;
@@ -203,6 +223,7 @@ textarea{
   border-top:var(--border);
   display:flex;gap:10px;justify-content:flex-end;
 }
+
 input[type=file]{display:none}
 </style>
 </head>
@@ -224,6 +245,7 @@ input[type=file]{display:none}
     <strong>Menu</strong>
     <button id="drawerClose">✕</button>
   </div>
+
   <div id="drawerControls">
     <div>
       <label class="chk"><input type="checkbox" id="fKeep" checked>Keep</label>
@@ -231,14 +253,17 @@ input[type=file]{display:none}
       <label class="chk"><input type="checkbox" id="fDiscard" checked>Discard</label>
       <label class="chk"><input type="checkbox" id="fUndefined" checked>Undefined</label>
     </div>
+
     <div>
-      <input id="fileInput" type="file" accept=".json">
+      <input id="fileInput" type="file" accept=".json,application/json">
       <button class="btn" id="btnImport">Import</button>
       <button class="btn" id="btnExportKeep">Export Keep</button>
       <button class="btn" id="btnExportMaybe">Export Maybe</button>
     </div>
+
     <div class="stats" id="storageStats"></div>
   </div>
+
   <div id="convoList"></div>
 </aside>
 
@@ -269,7 +294,7 @@ input[type=file]{display:none}
   </div>
 </div>
 
-<!-- Edit modal -->
+<!-- Edit override modal -->
 <div class="modalBackdrop" id="editModal">
   <div class="modal">
     <div class="modalHeader">
@@ -278,7 +303,7 @@ input[type=file]{display:none}
     </div>
     <div class="modalBody">
       <div class="card" id="editOriginal"></div>
-      <textarea id="editBox"></textarea>
+      <textarea id="editBox" placeholder="Type override text…"></textarea>
     </div>
     <div class="modalActions">
       <button class="btn" id="editClear">Clear</button>
@@ -288,196 +313,583 @@ input[type=file]{display:none}
 </div>
 
 <script>
-/* 
-FULL JS LOGIC INCLUDED:
-- IndexedDB for conversations
-- localStorage for ratings/notes/overrides
-- branch resolution
-- mobile UI behavior
-- bold user export
-*/
+/***********************
+ * Small data in localStorage
+ ***********************/
+const LS_RATINGS="cgx_ratings_v1";
+const LS_NOTES="cgx_notes_v1";
+const LS_OVERRIDES="cgx_overrides_v1";
+const LS_UI="cgx_ui_v1";
 
-const LS_RATINGS="cgx_ratings",LS_NOTES="cgx_notes",LS_OVERRIDES="cgx_overrides",LS_UI="cgx_ui";
-const DB="cgx_db",STORE="convos";
+/***********************
+ * Big data in IndexedDB
+ ***********************/
+const DB_NAME="cgx_db_v1";
+const STORE="conversations";
 
-const $=id=>document.getElementById(id);
-const ls=k=>JSON.parse(localStorage.getItem(k)||"{}");
-const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
-const key=(c,u)=>c+"::"+u;
+/***********************
+ * Helpers
+ ***********************/
+const $ = (id)=>document.getElementById(id);
+const safeParse = (s, fb)=>{ try{ return JSON.parse(s); }catch{ return fb; } };
+const loadMap = (k)=>safeParse(localStorage.getItem(k)||"{}",{});
+const saveMap = (k,v)=>localStorage.setItem(k, JSON.stringify(v));
+const msgKey = (c,u)=>`${c}::${u}`;
 
-/* IndexedDB */
+function openModal(id){ $(id).classList.add("open"); }
+function closeModals(){ document.querySelectorAll(".modalBackdrop").forEach(m=>m.classList.remove("open")); }
+document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click", closeModals));
+
+/***********************
+ * IndexedDB
+ ***********************/
 function openDB(){
-  return new Promise((res,rej)=>{
-    const r=indexedDB.open(DB,1);
-    r.onupgradeneeded=()=>r.result.createObjectStore(STORE,{keyPath:"id"});
-    r.onsuccess=()=>res(r.result);
-    r.onerror=()=>rej(r.error);
+  return new Promise((resolve,reject)=>{
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if(!db.objectStoreNames.contains(STORE)){
+        db.createObjectStore(STORE, { keyPath:"id" });
+      }
+    };
+    req.onsuccess = ()=>resolve(req.result);
+    req.onerror = ()=>reject(req.error);
   });
 }
-async function idbPutAll(arr){
-  const db=await openDB();
-  return new Promise((res,rej)=>{
-    const tx=db.transaction(STORE,"readwrite");
-    const s=tx.objectStore(STORE);
-    let n=0;
-    arr.forEach(c=>{if(c.id){s.put(c);n++;}});
-    tx.oncomplete=()=>{db.close();res(n)};
-    tx.onerror=()=>rej(tx.error);
+
+async function idbGetAll(){
+  const db = await openDB();
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction(STORE,"readonly");
+    const store = tx.objectStore(STORE);
+    const req = store.getAll();
+    req.onsuccess = ()=>{ db.close(); resolve(req.result||[]); };
+    req.onerror = ()=>{ db.close(); reject(req.error); };
   });
 }
-async function idbAll(){
-  const db=await openDB();
-  return new Promise((res,rej)=>{
-    const tx=db.transaction(STORE,"readonly");
-    const r=tx.objectStore(STORE).getAll();
-    r.onsuccess=()=>{db.close();res(r.result||[])};
-    r.onerror=()=>rej(r.error);
+async function idbPutAll(convos){
+  const db = await openDB();
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction(STORE,"readwrite");
+    const store = tx.objectStore(STORE);
+    let upserted = 0;
+    for(const c of convos){
+      if(!c?.id) continue;
+      store.put(c);
+      upserted++;
+    }
+    tx.oncomplete = ()=>{ db.close(); resolve(upserted); };
+    tx.onerror = ()=>{ db.close(); reject(tx.error); };
   });
 }
 async function idbGet(id){
-  const db=await openDB();
-  return new Promise((res,rej)=>{
-    const r=db.transaction(STORE,"readonly").objectStore(STORE).get(id);
-    r.onsuccess=()=>{db.close();res(r.result)};
-    r.onerror=()=>rej(r.error);
+  const db = await openDB();
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction(STORE,"readonly");
+    const store = tx.objectStore(STORE);
+    const req = store.get(id);
+    req.onsuccess = ()=>{ db.close(); resolve(req.result||null); };
+    req.onerror = ()=>{ db.close(); reject(req.error); };
   });
 }
 
-/* Parsing logic */
-function norm(c){return c?.parts?.join("\n")||c?.text||"";}
-function ts(n){return n?.message?.create_time||n?.create_time||0;}
-function path(convo){
-  const m=convo.mapping;
-  const leaves=Object.values(m).filter(n=>!n.children?.length);
-  let leaf=leaves.reduce((a,b)=>ts(b)>ts(a)?b:a,leaves[0]);
-  const p=[];
-  while(leaf){p.push(leaf);leaf=m[leaf.parent];}
-  return p.reverse();
+/***********************
+ * Export parsing
+ * - Picks newest leaf branch (filters out overridden edits/branches)
+ * - Pairs user -> last assistant after that user (last retry)
+ ***********************/
+function normalizeText(content){
+  if(!content) return "";
+  if(typeof content === "string") return content;
+  if(Array.isArray(content.parts)) return content.parts.filter(x=>typeof x==="string").join("\n");
+  if(typeof content.text === "string") return content.text;
+  return "";
 }
-function turns(convo){
-  const ev=path(convo).map(n=>({r:n.message?.author?.role,t:norm(n.message?.content),id:n.id,tm:n.message?.create_time}))
-    .filter(e=>e.t);
-  const out=[];
-  let u=null,as=[];
-  ev.forEach(e=>{
-    if(e.r==="user"){if(u)out.push({u,as});u=e;as=[];}
-    else if(e.r==="assistant"&&u)as.push(e);
-  });
-  if(u)out.push({u,as});
-  return out.map(x=>({
-    userNodeId:x.u.id,
-    userText:x.u.t,
-    userTime:x.u.tm,
-    assistantText:(x.as.at(-1)?.t)||""
-  }));
+function nodeTime(node){
+  const mt = node?.message?.create_time;
+  if(typeof mt==="number") return mt;
+  const ct = node?.create_time;
+  if(typeof ct==="number") return ct;
+  return 0;
 }
+function buildPath(convo){
+  const mapping = convo?.mapping;
+  if(!mapping || typeof mapping!=="object") return [];
+  const nodes = Object.values(mapping);
+  const leaves = nodes.filter(n => !n?.children || n.children.length===0);
+  if(!leaves.length) return [];
+  let leaf = leaves[0];
+  for(const n of leaves){ if(nodeTime(n) > nodeTime(leaf)) leaf = n; }
 
-/* App state */
-let ratings=ls(LS_RATINGS),notes=ls(LS_NOTES),over=ls(LS_OVERRIDES),ui=ls(LS_UI);
-let convos=[],current=null,turnList=[];
-
-/* UI helpers */
-const openModal=id=>$(id).classList.add("open");
-const closeModals=()=>document.querySelectorAll(".modalBackdrop").forEach(m=>m.classList.remove("open"));
-
-document.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeModals);
-$("menuBtn").onclick=()=>{$("drawer").classList.add("open");$("drawerBackdrop").classList.add("open");}
-$("drawerClose").onclick=$("drawerBackdrop").onclick=()=>{$("drawer").classList.remove("open");$("drawerBackdrop").classList.remove("open");}
-
-/* Render */
-function renderConvos(){
-  $("convoList").innerHTML="";
-  convos.sort((a,b)=>(b.update_time||0)-(a.update_time||0)).forEach(c=>{
-    const d=document.createElement("div");
-    d.className="convoItem"+(c.id===ui.sel?" selected":"");
-    d.innerHTML=`<div class="convoTitle">${c.title||"(Untitled)"}</div>`;
-    d.onclick=async()=>{
-      ui.sel=c.id;save(LS_UI,ui);
-      current=await idbGet(c.id);
-      turnList=turns(current);
-      $("topTitle").textContent=c.title||"";
-      renderUsers();
-      $("drawer").classList.remove("open");
-      $("drawerBackdrop").classList.remove("open");
-    };
-    $("convoList").appendChild(d);
-  });
-}
-function renderUsers(){
-  $("userList").innerHTML="";
-  if(!current)return;
-  turnList.forEach(t=>{
-    const k=key(current.id,t.userNodeId);
-    const txt=over[k]||t.userText;
-    const d=document.createElement("div");
-    d.className="card userCard";
-    d.innerHTML=`<div>${txt}</div>`;
-    const p=document.createElement("div");
-    p.className="pencilBtn";p.textContent="✎";
-    p.onclick=e=>{
-      e.stopPropagation();
-      $("editOriginal").textContent=t.userText;
-      $("editBox").value=over[k]||"";
-      openModal("editModal");
-      $("editSave").onclick=()=>{over[k]=$("editBox").value;save(LS_OVERRIDES,over);renderUsers();closeModals();}
-      $("editClear").onclick=()=>{delete over[k];save(LS_OVERRIDES,over);renderUsers();closeModals();}
-    };
-    d.appendChild(p);
-    d.onclick=()=>{
-      $("assistantText").textContent=t.assistantText;
-      $("notesBox").value=notes[k]||"";
-      $("notesBox").oninput=()=>{notes[k]=$("notesBox").value;save(LS_NOTES,notes);}
-      openModal("assistantModal");
-    };
-    $("userList").appendChild(d);
-  });
-}
-
-/* Import */
-$("btnImport").onclick=()=>$("fileInput").click();
-$("fileInput").onchange=async()=>{
-  try{
-    const f=$("fileInput").files[0];
-    const json=JSON.parse(await f.text());
-    const arr=(Array.isArray(json)?json:json.conversations).map(c=>({...c,id:c.id||c.conversation_id}));
-    const before=(await idbAll()).length;
-    await idbPutAll(arr);
-    convos=await idbAll();
-    renderConvos();
-    $("importText").textContent=`Imported ${arr.length} conversations\nStored: ${convos.length} (was ${before})`;
-  }catch(e){
-    $("importText").textContent="Import failed:\n"+e.message;
+  const path = [];
+  const seen = new Set();
+  let cur = leaf;
+  while(cur && !seen.has(cur.id)){
+    seen.add(cur.id);
+    path.push(cur);
+    cur = cur.parent ? mapping[cur.parent] : null;
   }
-  openModal("importModal");
-};
-
-/* Export */
-async function exportRated(r){
-  const all=await idbAll(),out=[];
-  all.forEach(c=>turns(c).forEach(t=>{
-    if(ratings[key(c.id,t.userNodeId)]===r){
-      const txt=over[key(c.id,t.userNodeId)]||t.userText;
-      out.push({t,txt});
-    }
-  }));
-  let md="",last="";
-  out.sort((a,b)=>a.t.userTime-b.t.userTime).forEach(x=>{
-    const d=new Date(x.t.userTime*1000).toDateString();
-    if(d!==last){md+=`# ${d}\n\n`;last=d;}
-    md+=`*User:*\n**${x.txt}**\n---\n*ChatGPT:*\n${x.t.assistantText}\n---\n\n`;
-  });
-  const a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob([md],{type:"text/markdown"}));
-  a.download=`export_${r.toLowerCase()}.md`;
-  a.click();
+  return path.reverse();
 }
-$("btnExportKeep").onclick=()=>exportRated("Keep");
-$("btnExportMaybe").onclick=()=>exportRated("Maybe");
+function extractTurns(convo){
+  const path = buildPath(convo);
+  if(!path.length) return [];
+  const events = path
+    .map(n=>({ node:n, msg:n.message }))
+    .filter(x=>x.msg && x.msg.author && x.msg.content)
+    .map(x=>({
+      role: x.msg.author?.role || "unknown",
+      text: normalizeText(x.msg.content),
+      time: x.msg.create_time || nodeTime(x.node),
+      nodeId: x.node.id
+    }))
+    .filter(e=>e.text.trim().length>0);
 
-/* Init */
-(async()=>{
-  convos=await idbAll();
+  const turns = [];
+  let u = null;
+  let a = [];
+  for(const e of events){
+    if(e.role==="user"){
+      if(u){
+        const lastA = a.length ? a[a.length-1] : null;
+        turns.push({
+          userNodeId: u.nodeId,
+          userTime: u.time,
+          userText: u.text,
+          assistantText: lastA?.text || ""
+        });
+      }
+      u = e; a = [];
+    } else if(e.role==="assistant" && u){
+      a.push(e);
+    }
+  }
+  if(u){
+    const lastA = a.length ? a[a.length-1] : null;
+    turns.push({
+      userNodeId: u.nodeId,
+      userTime: u.time,
+      userText: u.text,
+      assistantText: lastA?.text || ""
+    });
+  }
+  return turns; // oldest-first along chosen branch
+}
+
+/***********************
+ * Export formatting helpers
+ ***********************/
+function dateOnly(ts){
+  if(!ts) return "Unknown date";
+  const d = new Date(ts*1000);
+  const y = d.getFullYear();
+  const m = String(d.getMonth()+1).padStart(2,"0");
+  const day = String(d.getDate()).padStart(2,"0");
+  return `${y}-${m}-${day}`;
+}
+function downloadText(filename, text){
+  const blob = new Blob([text], {type:"text/markdown;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/***********************
+ * App state
+ ***********************/
+let ratings = loadMap(LS_RATINGS);
+let notes = loadMap(LS_NOTES);
+let overrides = loadMap(LS_OVERRIDES);
+let ui = loadMap(LS_UI);
+
+let convoSummaries = []; // {id,title,create_time,update_time}
+let currentConvo = null;
+let currentTurns = [];
+let selectedUserNodeId = null;
+
+/***********************
+ * UI: Drawer
+ ***********************/
+function openDrawer(){
+  $("drawer").classList.add("open");
+  $("drawerBackdrop").classList.add("open");
+}
+function closeDrawer(){
+  $("drawer").classList.remove("open");
+  $("drawerBackdrop").classList.remove("open");
+}
+$("menuBtn").addEventListener("click", openDrawer);
+$("drawerClose").addEventListener("click", closeDrawer);
+$("drawerBackdrop").addEventListener("click", closeDrawer);
+
+/***********************
+ * Filters
+ ***********************/
+function activeFilters(){
+  const s = new Set();
+  if($("fKeep").checked) s.add("Keep");
+  if($("fMaybe").checked) s.add("Maybe");
+  if($("fDiscard").checked) s.add("Discard");
+  if($("fUndefined").checked) s.add("Undefined");
+  return s;
+}
+["fKeep","fMaybe","fDiscard","fUndefined"].forEach(id=>{
+  $(id).addEventListener("change", ()=>renderUsers());
+});
+
+/***********************
+ * Storage stats
+ ***********************/
+async function updateStats(){
+  const totalConvos = (await idbGetAll()).length;
+  const nRatings = Object.keys(ratings).length;
+  const nNotes = Object.keys(notes).length;
+  const nOverrides = Object.keys(overrides).length;
+  $("storageStats").textContent = `Stored: ${totalConvos} conversations • ${nRatings} ratings • ${nNotes} notes • ${nOverrides} overrides`;
+}
+
+/***********************
+ * Rating helpers
+ ***********************/
+function getRating(convoId, userNodeId){
+  return ratings[msgKey(convoId, userNodeId)] || "Undefined";
+}
+function setRating(convoId, userNodeId, r){
+  ratings[msgKey(convoId, userNodeId)] = r;
+  saveMap(LS_RATINGS, ratings);
+}
+
+/***********************
+ * Notes helpers
+ ***********************/
+function getNote(convoId, userNodeId){
+  return notes[msgKey(convoId, userNodeId)] || "";
+}
+function setNote(convoId, userNodeId, t){
+  notes[msgKey(convoId, userNodeId)] = t;
+  saveMap(LS_NOTES, notes);
+}
+
+/***********************
+ * Override helpers
+ ***********************/
+function getOverride(convoId, userNodeId){
+  return overrides[msgKey(convoId, userNodeId)] || "";
+}
+function setOverride(convoId, userNodeId, t){
+  const k = msgKey(convoId, userNodeId);
+  if(!t || !t.trim()) delete overrides[k];
+  else overrides[k] = t;
+  saveMap(LS_OVERRIDES, overrides);
+}
+
+/***********************
+ * Render: conversations list
+ ***********************/
+function renderConvos(){
+  const list = convoSummaries.slice().sort((a,b)=>(b.update_time||b.create_time||0)-(a.update_time||a.create_time||0));
+  $("convoList").innerHTML = "";
+
+  for(const c of list){
+    const div = document.createElement("div");
+    div.className = "convoItem" + (c.id === ui.sel ? " selected" : "");
+    const title = document.createElement("div");
+    title.className = "convoTitle";
+    title.textContent = c.title || "(Untitled)";
+    div.appendChild(title);
+
+    div.addEventListener("click", async ()=>{
+      ui.sel = c.id;
+      saveMap(LS_UI, ui);
+
+      currentConvo = await idbGet(c.id);
+      currentTurns = currentConvo ? extractTurns(currentConvo) : [];
+      selectedUserNodeId = null;
+
+      $("topTitle").textContent = c.title || "";
+      renderConvos();
+      renderUsers();
+      closeDrawer();
+    });
+
+    $("convoList").appendChild(div);
+  }
+
+  const currentTitle = convoSummaries.find(x=>x.id===ui.sel)?.title || "";
+  $("topTitle").textContent = currentTitle;
+}
+
+/***********************
+ * Render: user messages
+ ***********************/
+function renderUsers(){
+  const listEl = $("userList");
+  listEl.innerHTML = "";
+  if(!currentConvo) return;
+
+  const filters = activeFilters();
+  const convoId = currentConvo.id;
+
+  // apply overrides in display
+  const rows = currentTurns
+    .map(t=>{
+      const o = getOverride(convoId, t.userNodeId);
+      return {
+        ...t,
+        userTextDisplay: (o && o.trim()) ? o : t.userText,
+        userTextOriginal: t.userText
+      };
+    })
+    .filter(t => filters.has(getRating(convoId, t.userNodeId)));
+
+  for(const t of rows){
+    const card = document.createElement("div");
+    card.className = "card userCard" + (t.userNodeId===selectedUserNodeId ? " active" : "");
+
+    const body = document.createElement("div");
+    body.textContent = t.userTextDisplay;
+
+    // Pencil edit
+    const pencil = document.createElement("div");
+    pencil.className = "pencilBtn";
+    pencil.textContent = "✎";
+    pencil.addEventListener("click",(e)=>{
+      e.stopPropagation();
+      openEditModal(t);
+    });
+
+    // Segmented rating control
+    const seg = document.createElement("div");
+    seg.className = "seg";
+    const opts = ["Keep","Maybe","Discard","Undefined"];
+    const current = getRating(convoId, t.userNodeId);
+    for(const opt of opts){
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = opt;
+      if(opt===current) b.classList.add("active");
+      b.addEventListener("click",(e)=>{
+        e.stopPropagation();
+        setRating(convoId, t.userNodeId, opt);
+        renderUsers();
+        updateStats();
+      });
+      seg.appendChild(b);
+    }
+
+    card.appendChild(pencil);
+    card.appendChild(body);
+    card.appendChild(seg);
+
+    card.addEventListener("click", ()=>{
+      selectedUserNodeId = t.userNodeId;
+      renderUsers();
+      openAssistantModal(t);
+    });
+
+    listEl.appendChild(card);
+  }
+}
+
+/***********************
+ * Assistant modal
+ ***********************/
+function openAssistantModal(turn){
+  $("assistantText").textContent = turn.assistantText || "(No response)";
+  $("notesBox").value = getNote(currentConvo.id, turn.userNodeId);
+  $("notesBox").oninput = ()=>setNote(currentConvo.id, turn.userNodeId, $("notesBox").value);
+  openModal("assistantModal");
+}
+$("assistantModal").addEventListener("click",(e)=>{
+  if(e.target.id==="assistantModal") closeModals();
+});
+
+/***********************
+ * Edit override modal
+ ***********************/
+let editCtx = null;
+function openEditModal(turn){
+  editCtx = { convoId: currentConvo.id, userNodeId: turn.userNodeId, original: turn.userTextOriginal };
+  $("editOriginal").textContent = turn.userTextOriginal || "";
+  $("editBox").value = getOverride(editCtx.convoId, editCtx.userNodeId) || "";
+  openModal("editModal");
+}
+$("editModal").addEventListener("click",(e)=>{
+  if(e.target.id==="editModal") closeModals();
+});
+$("editSave").addEventListener("click", ()=>{
+  if(!editCtx) return;
+  setOverride(editCtx.convoId, editCtx.userNodeId, $("editBox").value);
+  closeModals();
+  renderUsers();
+  updateStats();
+});
+$("editClear").addEventListener("click", ()=>{
+  if(!editCtx) return;
+  setOverride(editCtx.convoId, editCtx.userNodeId, "");
+  $("editBox").value = "";
+  closeModals();
+  renderUsers();
+  updateStats();
+});
+
+/***********************
+ * Import (upsert to IndexedDB)
+ ***********************/
+$("btnImport").addEventListener("click", ()=>$("fileInput").click());
+$("fileInput").addEventListener("change", async ()=>{
+  const file = $("fileInput").files?.[0];
+  $("fileInput").value = "";
+  if(!file) return;
+
+  try{
+    const before = (await idbGetAll()).length;
+    const text = await file.text();
+    const json = JSON.parse(text);
+    const arr = Array.isArray(json) ? json : (Array.isArray(json?.conversations) ? json.conversations : null);
+    if(!arr) throw new Error("Unsupported JSON format. Expected conversations.json array.");
+
+    const normalized = arr.map(c=>{
+      const id = c?.id || c?.conversation_id || c?._id;
+      if(!id) return null;
+      return { ...c, id };
+    }).filter(Boolean);
+
+    const upserted = await idbPutAll(normalized);
+    const all = await idbGetAll();
+
+    convoSummaries = all.map(c=>({
+      id: c.id,
+      title: c.title || "(Untitled)",
+      create_time: c.create_time || 0,
+      update_time: c.update_time || 0
+    }));
+
+    // Keep current selection if possible, else pick most recent
+    if(ui.sel && !convoSummaries.some(x=>x.id===ui.sel)){
+      ui.sel = null;
+    }
+    if(!ui.sel && convoSummaries.length){
+      ui.sel = convoSummaries.slice().sort((a,b)=>(b.update_time||b.create_time||0)-(a.update_time||a.create_time||0))[0].id;
+    }
+    saveMap(LS_UI, ui);
+
+    // Load selected convo
+    currentConvo = ui.sel ? await idbGet(ui.sel) : null;
+    currentTurns = currentConvo ? extractTurns(currentConvo) : [];
+    selectedUserNodeId = null;
+
+    renderConvos();
+    renderUsers();
+    await updateStats();
+
+    $("importText").textContent = `Imported (upsert): ${upserted} conversations.\nStored: ${all.length} (was ${before}).`;
+    openModal("importModal");
+    closeDrawer();
+  }catch(e){
+    $("importText").textContent = `Import failed:\n${e?.message || e}`;
+    openModal("importModal");
+  }
+});
+$("importModal").addEventListener("click",(e)=>{
+  if(e.target.id==="importModal") closeModals();
+});
+
+/***********************
+ * Export Keep/Maybe
+ * - sorts by date oldest-first
+ * - includes # YYYY-MM-DD headers when date changes
+ * - user message is **bold**
+ * - includes notes (as requested)
+ * - no conversation names
+ ***********************/
+async function exportRated(target){
+  const all = await idbGetAll();
+  const out = [];
+
+  for(const convo of all){
+    const convoId = convo.id;
+    const tns = extractTurns(convo);
+
+    for(const t of tns){
+      const r = getRating(convoId, t.userNodeId);
+      if(r !== target) continue;
+
+      const override = getOverride(convoId, t.userNodeId);
+      const userText = (override && override.trim()) ? override : (t.userText || "");
+      const note = getNote(convoId, t.userNodeId);
+
+      out.push({
+        time: t.userTime || 0,
+        userText,
+        note,
+        assistantText: t.assistantText || ""
+      });
+    }
+  }
+
+  out.sort((a,b)=>a.time-b.time);
+
+  let md = "";
+  let lastDay = null;
+
+  for(const item of out){
+    const day = item.time ? dateOnly(item.time) : "Unknown date";
+    if(day !== lastDay){
+      md += `# ${day}\n\n`;
+      lastDay = day;
+    }
+
+    md += `*User:*\n`;
+    md += `**${item.userText}**\n`;
+
+    if(item.note && item.note.trim()){
+      md += `---\n`;
+      md += `*${item.note.trim()}*\n`;
+    }
+
+    md += `---\n`;
+    md += `*ChatGPT:*\n`;
+    md += `${item.assistantText}\n`;
+    md += `---\n\n`;
+  }
+
+  downloadText(`export_${target.toLowerCase()}.md`, md || `# (No ${target} items)\n`);
+}
+$("btnExportKeep").addEventListener("click", ()=>exportRated("Keep"));
+$("btnExportMaybe").addEventListener("click", ()=>exportRated("Maybe"));
+
+/***********************
+ * Init
+ ***********************/
+(async function init(){
+  const all = await idbGetAll();
+  convoSummaries = all.map(c=>({
+    id: c.id,
+    title: c.title || "(Untitled)",
+    create_time: c.create_time || 0,
+    update_time: c.update_time || 0
+  }));
+
+  // restore selection if possible, else pick most recent
+  if(ui.sel && !convoSummaries.some(x=>x.id===ui.sel)) ui.sel = null;
+  if(!ui.sel && convoSummaries.length){
+    ui.sel = convoSummaries.slice().sort((a,b)=>(b.update_time||b.create_time||0)-(a.update_time||a.create_time||0))[0].id;
+    saveMap(LS_UI, ui);
+  }
+
+  currentConvo = ui.sel ? await idbGet(ui.sel) : null;
+  currentTurns = currentConvo ? extractTurns(currentConvo) : [];
+  selectedUserNodeId = null;
+
   renderConvos();
+  renderUsers();
+  await updateStats();
 })();
 </script>
 </body>
