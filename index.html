@@ -1,462 +1,16 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <title>ChatGPT Export Viewer (Mobile)</title>
-  <style>
-    :root{
-      --bg:#f6f6f7;
-      --card:#fff;
-      --text:#111;
-      --muted:rgba(0,0,0,.6);
-      --border:1px solid rgba(0,0,0,.12);
-      --shadow:0 2px 10px rgba(0,0,0,.12);
-      --radius:14px;
-      --pad:12px;
-      --gap:10px;
-      --tap:44px;
-    }
-    *{ box-sizing:border-box; }
-    body{
-      margin:0;
-      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
-      background:var(--bg);
-      color:var(--text);
-      height:100vh;
-      overflow:hidden;
-      -webkit-font-smoothing:antialiased;
-      -moz-osx-font-smoothing:grayscale;
-      touch-action:manipulation;
-    }
-
-    /* Top bar */
-    #topbar{
-      height:56px;
-      padding: env(safe-area-inset-top) 12px 0 12px;
-      display:flex;
-      align-items:center;
-      gap:10px;
-      border-bottom: var(--border);
-      background: rgba(255,255,255,.75);
-      backdrop-filter: blur(10px);
-    }
-    #menuBtn{
-      height:40px;
-      min-width:40px;
-      border-radius:12px;
-      border: var(--border);
-      background: var(--card);
-      box-shadow: var(--shadow);
-      display:inline-flex;
-      align-items:center;
-      justify-content:center;
-      cursor:pointer;
-      user-select:none;
-      font-size:18px;
-    }
-    #topTitle{
-      font-weight:700;
-      font-size:14px;
-      color:var(--muted);
-      overflow:hidden;
-      text-overflow:ellipsis;
-      white-space:nowrap;
-      flex:1;
-      min-width:0;
-    }
-
-    /* Main layout */
-    #app{
-      height:100vh;
-      display:flex;
-      flex-direction:column;
-    }
-    #content{
-      flex:1;
-      min-height:0;
-      display:flex;
-      padding: 10px;
-      gap: 10px;
-    }
-    /* Only one main column list (user messages) */
-    #userCol{
-      flex:1;
-      min-width:0;
-      display:flex;
-      flex-direction:column;
-    }
-    #userList{
-      flex:1;
-      min-height:0;
-      overflow-y:auto;
-      -webkit-overflow-scrolling:touch;
-      padding-bottom: env(safe-area-inset-bottom);
-    }
-
-    /* Cards */
-    .card{
-      background:var(--card);
-      border-radius: 12px;
-      border: var(--border);
-      box-shadow: var(--shadow);
-      padding: 10px;
-      margin: 5px;
-      white-space: pre-wrap;
-      overflow-wrap:anywhere;
-    }
-    .userCard{
-      position:relative;
-      cursor:pointer;
-      padding-right: 44px; /* room for pencil */
-    }
-    .userCard.active{
-      outline: 2px solid rgba(0,0,0,.22);
-    }
-
-    /* Pencil button on user messages */
-    .pencilBtn{
-      position:absolute;
-      top:8px;
-      right:8px;
-      width:36px;
-      height:36px;
-      border-radius: 12px;
-      border: var(--border);
-      background: rgba(255,255,255,.9);
-      box-shadow: var(--shadow);
-      display:flex;
-      align-items:center;
-      justify-content:center;
-      cursor:pointer;
-      user-select:none;
-      font-size:16px;
-    }
-
-    /* Segmented control */
-    .seg{
-      display:inline-flex;
-      border: var(--border);
-      border-radius: 999px;
-      overflow:hidden;
-      margin-top: 10px;
-      user-select:none;
-    }
-    .seg button{
-      border:none;
-      padding: 8px 12px;
-      background:#fff;
-      cursor:pointer;
-      font-size: 12px;
-      min-height: 34px;
-    }
-    .seg button.active{
-      background: rgba(0,0,0,.08);
-      font-weight: 700;
-    }
-
-    /* Drawer (pop-out menu) */
-    #drawerBackdrop{
-      position:fixed;
-      inset:0;
-      background: rgba(0,0,0,.35);
-      opacity:0;
-      pointer-events:none;
-      transition: opacity .18s ease;
-      z-index: 50;
-    }
-    #drawerBackdrop.open{
-      opacity:1;
-      pointer-events:auto;
-    }
-    #drawer{
-      position:fixed;
-      top:0;
-      left:0;
-      height:100vh;
-      width:min(86vw, 360px);
-      background: rgba(255,255,255,.92);
-      backdrop-filter: blur(12px);
-      border-right: var(--border);
-      box-shadow: 0 10px 40px rgba(0,0,0,.25);
-      transform: translateX(-105%);
-      transition: transform .22s ease;
-      z-index: 60;
-      display:flex;
-      flex-direction:column;
-      padding-top: env(safe-area-inset-top);
-    }
-    #drawer.open{ transform: translateX(0); }
-    #drawerHeader{
-      display:flex;
-      align-items:center;
-      justify-content:space-between;
-      padding: 10px 12px 6px 12px;
-      gap:10px;
-    }
-    #drawerHeader .title{
-      font-weight:800;
-      font-size: 14px;
-      color: var(--muted);
-    }
-    #drawerClose{
-      height:40px;
-      min-width:40px;
-      border-radius:12px;
-      border: var(--border);
-      background: var(--card);
-      box-shadow: var(--shadow);
-      cursor:pointer;
-      font-size: 18px;
-    }
-
-    #drawerControls{
-      padding: 0 12px 10px 12px;
-      display:flex;
-      flex-direction:column;
-      gap: 10px;
-    }
-    .row{
-      display:flex;
-      align-items:center;
-      gap:10px;
-      flex-wrap:wrap;
-    }
-    .chk{
-      display:inline-flex;
-      align-items:center;
-      gap:6px;
-      font-size: 13px;
-      user-select:none;
-    }
-    .btn{
-      min-height: 40px;
-      padding: 10px 12px;
-      border-radius: 12px;
-      border: var(--border);
-      background: var(--card);
-      box-shadow: var(--shadow);
-      cursor:pointer;
-      font-weight: 700;
-      font-size: 13px;
-    }
-    .stats{
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    #convoList{
-      flex:1;
-      min-height:0;
-      overflow-y:auto;
-      -webkit-overflow-scrolling:touch;
-      padding: 6px 8px 14px 8px;
-    }
-    .convoItem{
-      padding: 10px; /* mobile-friendly target */
-      margin: 6px 4px;
-      border-radius: 12px;
-      border: var(--border);
-      background: rgba(255,255,255,.95);
-      box-shadow: var(--shadow);
-      cursor:pointer;
-      min-width:0;
-    }
-    .convoTitle{
-      font-weight: 800;
-      overflow:hidden;
-      text-overflow:ellipsis;
-      white-space:nowrap;
-    }
-    .convoItem.selected{ outline:2px solid rgba(0,0,0,.22); }
-
-    /* Modal (assistant response + notes, and other modals) */
-    .modalBackdrop{
-      position:fixed;
-      inset:0;
-      background: rgba(0,0,0,.4);
-      display:none;
-      align-items:flex-end;
-      justify-content:center;
-      z-index: 80;
-      padding: 10px;
-      padding-bottom: calc(10px + env(safe-area-inset-bottom));
-    }
-    .modalBackdrop.open{ display:flex; }
-    .modal{
-      width: min(720px, 100%);
-      max-height: 86vh;
-      background: rgba(255,255,255,.96);
-      backdrop-filter: blur(12px);
-      border: var(--border);
-      border-radius: 18px;
-      box-shadow: 0 12px 50px rgba(0,0,0,.28);
-      overflow:hidden;
-      display:flex;
-      flex-direction:column;
-    }
-    .modalHeader{
-      display:flex;
-      align-items:center;
-      justify-content:space-between;
-      gap:10px;
-      padding: 10px 12px;
-      border-bottom: var(--border);
-    }
-    .modalHeader .title{
-      font-weight: 900;
-      font-size: 14px;
-      color: var(--muted);
-      overflow:hidden;
-      text-overflow:ellipsis;
-      white-space:nowrap;
-      min-width:0;
-      flex:1;
-    }
-    .modalClose{
-      height:40px;
-      min-width:40px;
-      border-radius:12px;
-      border: var(--border);
-      background: var(--card);
-      box-shadow: var(--shadow);
-      cursor:pointer;
-      font-size: 18px;
-    }
-    .modalBody{
-      overflow-y:auto;
-      -webkit-overflow-scrolling:touch;
-      padding: 10px;
-      min-height:0;
-      flex:1;
-    }
-    textarea{
-      width:100%;
-      min-height:120px;
-      padding: 12px;
-      border-radius: 12px;
-      border: var(--border);
-      font-family: inherit;
-      font-size: 14px;
-      background: #fff;
-    }
-    .modalActions{
-      padding: 10px 12px;
-      border-top: var(--border);
-      display:flex;
-      gap:10px;
-      justify-content:flex-end;
-    }
-
-    /* Hide file input */
-    #fileInput{ display:none; }
-
-    /* Better tap targets */
-    input[type="checkbox"]{ width: 18px; height: 18px; }
-  </style>
-</head>
-<body>
-<div id="app">
-  <div id="topbar">
-    <button id="menuBtn" aria-label="Open menu">☰</button>
-    <div id="topTitle"></div>
-  </div>
-
-  <div id="content">
-    <div id="userCol">
-      <div id="userList"></div>
-    </div>
-  </div>
-</div>
-
-<!-- Drawer -->
-<div id="drawerBackdrop"></div>
-<aside id="drawer" aria-hidden="true">
-  <div id="drawerHeader">
-    <div class="title">Menu</div>
-    <button id="drawerClose" aria-label="Close menu">✕</button>
-  </div>
-
-  <!-- Filters + actions at top of menu -->
-  <div id="drawerControls">
-    <div class="row">
-      <label class="chk"><input type="checkbox" id="fKeep" checked>Keep</label>
-      <label class="chk"><input type="checkbox" id="fMaybe" checked>Maybe</label>
-      <label class="chk"><input type="checkbox" id="fDiscard" checked>Discard</label>
-      <label class="chk"><input type="checkbox" id="fUndefined" checked>Undefined</label>
-    </div>
-
-    <div class="row">
-      <input id="fileInput" type="file" accept=".json,application/json" />
-      <button class="btn" id="btnImport">Import</button>
-      <button class="btn" id="btnExportKeep">Export Keep</button>
-      <button class="btn" id="btnExportMaybe">Export Maybe</button>
-    </div>
-
-    <div class="stats" id="storageStats"></div>
-  </div>
-
-  <div id="convoList"></div>
-</aside>
-
-<!-- Assistant modal -->
-<div class="modalBackdrop" id="assistantModalBackdrop" role="dialog" aria-modal="true">
-  <div class="modal">
-    <div class="modalHeader">
-      <div class="title" id="assistantModalTitle"></div>
-      <button class="modalClose" id="assistantModalClose" aria-label="Close">✕</button>
-    </div>
-    <div class="modalBody">
-      <div class="card" id="assistantText"></div>
-      <textarea id="notesBox" placeholder="Notes (saved to localStorage)…"></textarea>
-    </div>
-  </div>
-</div>
-
-<!-- Import result modal -->
-<div class="modalBackdrop" id="importModalBackdrop" role="dialog" aria-modal="true">
-  <div class="modal">
-    <div class="modalHeader">
-      <div class="title">Import</div>
-      <button class="modalClose" id="importModalClose" aria-label="Close">✕</button>
-    </div>
-    <div class="modalBody">
-      <div class="card" id="importModalText"></div>
-    </div>
-  </div>
-</div>
-
-<!-- Edit override modal -->
-<div class="modalBackdrop" id="editModalBackdrop" role="dialog" aria-modal="true">
-  <div class="modal">
-    <div class="modalHeader">
-      <div class="title">Edit user message</div>
-      <button class="modalClose" id="editModalClose" aria-label="Close">✕</button>
-    </div>
-    <div class="modalBody">
-      <div class="card" id="editOriginal"></div>
-      <textarea id="editTextbox" placeholder="Type your override text…"></textarea>
-    </div>
-    <div class="modalActions">
-      <button class="btn" id="editClear">Clear override</button>
-      <button class="btn" id="editSave">Save</button>
-    </div>
-  </div>
-</div>
-
 <script>
   /***********************
-   * Storage keys
+   * Storage (LS for small stuff, IDB for conversations)
    ***********************/
-  const LS_CONVOS = "cgx_conversations_v1"; // map { [id]: convo }
-  const LS_RATINGS = "cgx_ratings_v1";      // map { [convoId::userNodeId]: rating }
-  const LS_NOTES = "cgx_notes_v1";          // map { [convoId::userNodeId]: note }
-  const LS_OVERRIDES = "cgx_overrides_v1";  // map { [convoId::userNodeId]: overrideText }
-  const LS_UI = "cgx_ui_v1";                // UI state
+  const LS_RATINGS   = "cgx_ratings_v1";
+  const LS_NOTES     = "cgx_notes_v1";
+  const LS_OVERRIDES = "cgx_overrides_v1";
+  const LS_UI        = "cgx_ui_v1";
 
-  /***********************
-   * DOM
-   ***********************/
+  const IDB_NAME = "cgx_db_v1";
+  const IDB_STORE = "conversations"; // keyPath: id
+  const IDB_META = "meta";           // keyPath: key (for simple meta values)
+
   const els = {
     topTitle: document.getElementById("topTitle"),
     menuBtn: document.getElementById("menuBtn"),
@@ -498,16 +52,96 @@
     editSave: document.getElementById("editSave"),
   };
 
-  /***********************
-   * Helpers
-   ***********************/
-  function safeParseJSON(str, fallback) {
-    try { return JSON.parse(str); } catch { return fallback; }
-  }
+  function safeParseJSON(str, fallback) { try { return JSON.parse(str); } catch { return fallback; } }
   function loadMap(key) { return safeParseJSON(localStorage.getItem(key) || "{}", {}); }
   function saveMap(key, obj) { localStorage.setItem(key, JSON.stringify(obj)); }
   function msgKey(convoId, userNodeId) { return `${convoId}::${userNodeId}`; }
 
+  /***********************
+   * IndexedDB helpers
+   ***********************/
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE, { keyPath: "id" });
+        }
+        if (!db.objectStoreNames.contains(IDB_META)) {
+          db.createObjectStore(IDB_META, { keyPath: "key" });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function idbPutManyConversations(convos) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([IDB_STORE], "readwrite");
+      const store = tx.objectStore(IDB_STORE);
+      let upserted = 0;
+
+      for (const c of convos) {
+        if (!c?.id) continue;
+        store.put(c);
+        upserted++;
+      }
+
+      tx.oncomplete = () => { db.close(); resolve(upserted); };
+      tx.onerror = () => { const err = tx.error || new Error("IndexedDB write failed"); db.close(); reject(err); };
+    });
+  }
+
+  async function idbGetConversation(id) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([IDB_STORE], "readonly");
+      const store = tx.objectStore(IDB_STORE);
+      const req = store.get(id);
+      req.onsuccess = () => { db.close(); resolve(req.result || null); };
+      req.onerror = () => { const err = req.error; db.close(); reject(err); };
+    });
+  }
+
+  async function idbListConversationSummaries() {
+    // returns [{id,title,create_time,update_time}] sorted by update/create desc (sorting done in JS)
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([IDB_STORE], "readonly");
+      const store = tx.objectStore(IDB_STORE);
+      const req = store.getAll();
+      req.onsuccess = () => {
+        const all = req.result || [];
+        const summaries = all.map(c => ({
+          id: c.id,
+          title: c.title || "(Untitled)",
+          create_time: c.create_time || 0,
+          update_time: c.update_time || 0
+        }));
+        db.close();
+        resolve(summaries);
+      };
+      req.onerror = () => { const err = req.error; db.close(); reject(err); };
+    });
+  }
+
+  async function idbCountConversations() {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([IDB_STORE], "readonly");
+      const store = tx.objectStore(IDB_STORE);
+      const req = store.count();
+      req.onsuccess = () => { db.close(); resolve(req.result || 0); };
+      req.onerror = () => { const err = req.error; db.close(); reject(err); };
+    });
+  }
+
+  /***********************
+   * ChatGPT export parsing (unchanged)
+   ***********************/
   function normalizeTextParts(content) {
     if (!content) return "";
     if (typeof content === "string") return content;
@@ -522,18 +156,14 @@
     if (typeof ct === "number") return ct;
     return 0;
   }
-
-  // Build a single "current branch" path by picking the newest leaf (filters out overridden edits/branches)
   function buildLinearPath(convo) {
     const mapping = convo?.mapping;
     if (!mapping || typeof mapping !== "object") return [];
     const nodes = Object.values(mapping);
     const leaves = nodes.filter(n => !n?.children || n.children.length === 0);
     if (!leaves.length) return [];
-
     let leaf = leaves[0];
     for (const n of leaves) if (nodeTimestamp(n) > nodeTimestamp(leaf)) leaf = n;
-
     const path = [];
     let cur = leaf;
     const seen = new Set();
@@ -545,11 +175,9 @@
     path.reverse();
     return path;
   }
-
   function extractUserTurns(convo) {
     const path = buildLinearPath(convo);
     if (!path.length) return [];
-
     const events = path
       .map(n => ({ node: n, msg: n.message }))
       .filter(x => x.msg && x.msg.author && x.msg.content)
@@ -592,18 +220,17 @@
         assistantTime: lastA?.time || null
       });
     }
-    return turns; // already oldest first along chosen branch
+    return turns;
   }
 
   function dateOnly(tsSeconds) {
-    const d = new Date((tsSeconds || 0) * 1000);
     if (!tsSeconds) return "Unknown date";
+    const d = new Date(tsSeconds * 1000);
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, "0");
     const day = String(d.getDate()).padStart(2, "0");
     return `${y}-${m}-${day}`;
   }
-
   function downloadText(filename, text) {
     const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -635,27 +262,31 @@
     els.drawerBackdrop.classList.remove("open");
     els.drawer.setAttribute("aria-hidden","true");
   }
-
   function openModal(backdropEl) { backdropEl.classList.add("open"); }
   function closeModal(backdropEl) { backdropEl.classList.remove("open"); }
+
+  function showImportModal(text) {
+    els.importModalText.textContent = text;
+    openModal(els.importModalBackdrop);
+  }
 
   /***********************
    * App state
    ***********************/
   let app = {
-    convos: loadMap(LS_CONVOS),
     ratings: loadMap(LS_RATINGS),
     notes: loadMap(LS_NOTES),
     overrides: loadMap(LS_OVERRIDES),
     ui: loadMap(LS_UI),
+
+    convoSummaries: [], // from IDB
     selectedConvoId: null,
+    selectedConvo: null, // full convo
     selectedTurns: [],
     selectedUserNodeId: null,
   };
 
-  if (app.ui?.selectedConvoId && app.convos[app.ui.selectedConvoId]) {
-    app.selectedConvoId = app.ui.selectedConvoId;
-  }
+  if (app.ui?.selectedConvoId) app.selectedConvoId = app.ui.selectedConvoId;
 
   function getRating(convoId, userNodeId) {
     return app.ratings[msgKey(convoId, userNodeId)] || "Undefined";
@@ -676,16 +307,13 @@
   }
   function setOverride(convoId, userNodeId, text) {
     const k = msgKey(convoId, userNodeId);
-    if (!text || !text.trim()) {
-      delete app.overrides[k];
-    } else {
-      app.overrides[k] = text;
-    }
+    if (!text || !text.trim()) delete app.overrides[k];
+    else app.overrides[k] = text;
     saveMap(LS_OVERRIDES, app.overrides);
   }
 
-  function updateStorageStats() {
-    const nConvos = Object.keys(app.convos).length;
+  async function updateStorageStats() {
+    const nConvos = await idbCountConversations();
     const nRatings = Object.keys(app.ratings).length;
     const nNotes = Object.keys(app.notes).length;
     const nOverrides = Object.keys(app.overrides).length;
@@ -693,43 +321,38 @@
   }
 
   function currentConvoTitle() {
-    if (!app.selectedConvoId) return "";
-    const c = app.convos[app.selectedConvoId];
-    return c?.title || "";
+    const s = app.convoSummaries.find(x => x.id === app.selectedConvoId);
+    return s?.title || "";
   }
 
   /***********************
    * Render
    ***********************/
   function renderConvos() {
-    const list = Object.values(app.convos)
+    const list = app.convoSummaries
       .slice()
       .sort((a,b) => (b.update_time || b.create_time || 0) - (a.update_time || a.create_time || 0));
 
     els.convoList.innerHTML = "";
-    for (const convo of list) {
-      const id = convo.id || convo.conversation_id || convo._id;
-      if (!id) continue;
-
+    for (const s of list) {
       const item = document.createElement("div");
-      item.className = "convoItem" + (id === app.selectedConvoId ? " selected" : "");
+      item.className = "convoItem" + (s.id === app.selectedConvoId ? " selected" : "");
 
       const t = document.createElement("div");
       t.className = "convoTitle";
-      t.textContent = convo.title || "(Untitled)";
-
+      t.textContent = s.title || "(Untitled)";
       item.appendChild(t);
 
-      item.addEventListener("click", () => {
-        app.selectedConvoId = id;
-        app.ui.selectedConvoId = id;
+      item.addEventListener("click", async () => {
+        app.selectedConvoId = s.id;
+        app.ui.selectedConvoId = s.id;
         saveMap(LS_UI, app.ui);
 
-        app.selectedTurns = extractUserTurns(convo);
+        app.selectedConvo = await idbGetConversation(s.id);
+        app.selectedTurns = app.selectedConvo ? extractUserTurns(app.selectedConvo) : [];
         app.selectedUserNodeId = null;
 
         els.topTitle.textContent = currentConvoTitle();
-
         renderConvos();
         renderUsers();
         closeDrawer();
@@ -738,34 +361,20 @@
       els.convoList.appendChild(item);
     }
 
-    // Auto-select first convo if none selected
-    if (!app.selectedConvoId && list.length) {
-      const first = list[0];
-      const id = first.id || first.conversation_id || first._id;
-      if (id) {
-        app.selectedConvoId = id;
-        app.ui.selectedConvoId = id;
-        saveMap(LS_UI, app.ui);
-        app.selectedTurns = extractUserTurns(first);
-      }
-    }
-
     els.topTitle.textContent = currentConvoTitle();
   }
 
   function renderUsers() {
     els.userList.innerHTML = "";
-
-    if (!app.selectedConvoId) return;
+    if (!app.selectedConvoId || !app.selectedTurns.length) return;
 
     const filter = activeFilterSet();
     const convoId = app.selectedConvoId;
 
-    // apply overrides (display only; doesn't change pairing)
     const turns = app.selectedTurns
       .map(t => {
         const o = getOverride(convoId, t.userNodeId);
-        return { ...t, userTextDisplay: (o && o.trim().length ? o : t.userText), userTextOriginal: t.userText };
+        return { ...t, userTextDisplay: (o && o.trim() ? o : t.userText), userTextOriginal: t.userText };
       })
       .filter(t => filter.has(getRating(convoId, t.userNodeId)));
 
@@ -778,7 +387,6 @@
 
       const pencil = document.createElement("div");
       pencil.className = "pencilBtn";
-      pencil.title = "Edit (override)";
       pencil.textContent = "✎";
       pencil.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -826,19 +434,14 @@
     els.notesBox.oninput = () => setNote(app.selectedConvoId, turn.userNodeId, els.notesBox.value);
     openModal(els.assistantModalBackdrop);
   }
-
   els.assistantModalClose.addEventListener("click", () => closeModal(els.assistantModalBackdrop));
   els.assistantModalBackdrop.addEventListener("click", (e) => {
     if (e.target === els.assistantModalBackdrop) closeModal(els.assistantModalBackdrop);
   });
 
   /***********************
-   * Import modal
+   * Import modal handlers
    ***********************/
-  function showImportModal(text) {
-    els.importModalText.textContent = text;
-    openModal(els.importModalBackdrop);
-  }
   els.importModalClose.addEventListener("click", () => closeModal(els.importModalBackdrop));
   els.importModalBackdrop.addEventListener("click", (e) => {
     if (e.target === els.importModalBackdrop) closeModal(els.importModalBackdrop);
@@ -847,7 +450,7 @@
   /***********************
    * Edit override modal
    ***********************/
-  let editCtx = null; // { convoId, userNodeId, original }
+  let editCtx = null;
   function openEditModal(turn) {
     editCtx = { convoId: app.selectedConvoId, userNodeId: turn.userNodeId, original: turn.userTextOriginal };
     els.editOriginal.textContent = turn.userTextOriginal || "";
@@ -874,26 +477,13 @@
   });
 
   /***********************
-   * Import (upsert)
+   * Import (upsert into IndexedDB)
    ***********************/
-  function upsertConversationsFromJSON(json) {
-    const arr = Array.isArray(json) ? json : (Array.isArray(json?.conversations) ? json.conversations : null);
-    if (!arr) throw new Error("Unsupported JSON format. Expected an array (conversations.json).");
-
-    const before = Object.keys(app.convos).length;
-    let upserted = 0;
-
-    for (const convo of arr) {
-      const id = convo?.id || convo?.conversation_id || convo?._id;
-      if (!id) continue;
-      app.convos[id] = convo;
-      upserted++;
-    }
-
-    saveMap(LS_CONVOS, app.convos);
-
-    const after = Object.keys(app.convos).length;
-    return { before, after, upserted };
+  function normalizeConvoIdsAndStore(convo) {
+    // Ensure conversation has stable id field
+    const id = convo?.id || convo?.conversation_id || convo?._id;
+    if (!id) return null;
+    return { ...convo, id };
   }
 
   els.btnImport.addEventListener("click", () => els.fileInput.click());
@@ -905,23 +495,43 @@
     try {
       const text = await file.text();
       const json = JSON.parse(text);
-      const res = upsertConversationsFromJSON(json);
+      const arr = Array.isArray(json) ? json : (Array.isArray(json?.conversations) ? json.conversations : null);
+      if (!arr) throw new Error("Unsupported JSON format. Expected an array (conversations.json).");
 
-      // If selected convo missing, reset selection
-      if (app.selectedConvoId && !app.convos[app.selectedConvoId]) {
-        app.selectedConvoId = null;
-        app.selectedTurns = [];
+      const before = await idbCountConversations();
+      const normalized = arr.map(normalizeConvoIdsAndStore).filter(Boolean);
+
+      const upserted = await idbPutManyConversations(normalized);
+
+      // Refresh summaries
+      app.convoSummaries = await idbListConversationSummaries();
+
+      // Keep selection if possible, otherwise select first
+      if (app.selectedConvoId) {
+        const stillThere = app.convoSummaries.some(x => x.id === app.selectedConvoId);
+        if (!stillThere) app.selectedConvoId = null;
+      }
+      if (!app.selectedConvoId && app.convoSummaries.length) {
+        app.selectedConvoId = app.convoSummaries
+          .slice()
+          .sort((a,b)=> (b.update_time||b.create_time||0)-(a.update_time||a.create_time||0))[0].id;
+        app.ui.selectedConvoId = app.selectedConvoId;
+        saveMap(LS_UI, app.ui);
+      }
+
+      // Load selected convo
+      if (app.selectedConvoId) {
+        app.selectedConvo = await idbGetConversation(app.selectedConvoId);
+        app.selectedTurns = app.selectedConvo ? extractUserTurns(app.selectedConvo) : [];
         app.selectedUserNodeId = null;
       }
 
       renderConvos();
-      if (app.selectedConvoId) {
-        app.selectedTurns = extractUserTurns(app.convos[app.selectedConvoId]);
-      }
       renderUsers();
-      updateStorageStats();
+      await updateStorageStats();
 
-      showImportModal(`Imported (upsert): ${res.upserted} conversations.\nStored: ${res.after} (was ${res.before}).`);
+      const after = await idbCountConversations();
+      showImportModal(`Imported (upsert): ${upserted} conversations.\nStored: ${after} (was ${before}).`);
       closeDrawer();
     } catch (e) {
       showImportModal(`Import failed:\n${e?.message || e}`);
@@ -929,20 +539,34 @@
   });
 
   /***********************
-   * Export (bold user messages + date headers)
+   * Export (reads all conversations from IDB)
+   * User messages are **bold** as requested.
    ***********************/
-  function exportRated(targetRating) {
+  async function idbGetAllConversations() {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([IDB_STORE], "readonly");
+      const store = tx.objectStore(IDB_STORE);
+      const req = store.getAll();
+      req.onsuccess = () => { db.close(); resolve(req.result || []); };
+      req.onerror = () => { const err = req.error; db.close(); reject(err); };
+    });
+  }
+
+  async function exportRated(targetRating) {
+    const all = await idbGetAllConversations();
     const out = [];
 
-    for (const [convoId, convo] of Object.entries(app.convos)) {
+    for (const convo of all) {
+      const convoId = convo.id;
       const turns = extractUserTurns(convo);
       for (const t of turns) {
-        const r = (app.ratings[msgKey(convoId, t.userNodeId)] || "Undefined");
+        const r = app.ratings[msgKey(convoId, t.userNodeId)] || "Undefined";
         if (r !== targetRating) continue;
 
         const override = getOverride(convoId, t.userNodeId);
-        const userText = (override && override.trim().length) ? override : (t.userText || "");
-        const notes = (app.notes[msgKey(convoId, t.userNodeId)] || "");
+        const userText = (override && override.trim()) ? override : (t.userText || "");
+        const notes = app.notes[msgKey(convoId, t.userNodeId)] || "";
 
         out.push({
           userTime: t.userTime || 0,
@@ -964,10 +588,9 @@
         md += `# ${d}\n\n`;
         lastDate = d;
       }
-
       md += `*User:*\n`;
-      md += `**${item.userText}**\n`;  // <-- user messages bold
-      if (item.notes && item.notes.trim().length) {
+      md += `**${item.userText}**\n`;
+      if (item.notes && item.notes.trim()) {
         md += `---\n`;
         md += `*${item.notes.trim()}*\n`;
       }
@@ -996,12 +619,35 @@
   /***********************
    * Init
    ***********************/
-  renderConvos();
-  if (app.selectedConvoId) {
-    app.selectedTurns = extractUserTurns(app.convos[app.selectedConvoId]);
-  }
-  renderUsers();
-  updateStorageStats();
+  (async function init(){
+    // load summaries from IDB
+    try {
+      app.convoSummaries = await idbListConversationSummaries();
+
+      // re-select conversation if possible
+      if (app.selectedConvoId && !app.convoSummaries.some(x => x.id === app.selectedConvoId)) {
+        app.selectedConvoId = null;
+      }
+      if (!app.selectedConvoId && app.convoSummaries.length) {
+        app.selectedConvoId = app.convoSummaries
+          .slice()
+          .sort((a,b)=> (b.update_time||b.create_time||0)-(a.update_time||a.create_time||0))[0].id;
+        app.ui.selectedConvoId = app.selectedConvoId;
+        saveMap(LS_UI, app.ui);
+      }
+
+      if (app.selectedConvoId) {
+        app.selectedConvo = await idbGetConversation(app.selectedConvoId);
+        app.selectedTurns = app.selectedConvo ? extractUserTurns(app.selectedConvo) : [];
+      }
+
+      renderConvos();
+      renderUsers();
+      await updateStorageStats();
+    } catch (e) {
+      // If IDB is blocked/denied, user will still see empty app.
+      showImportModal(`IndexedDB error:\n${e?.message || e}`);
+    }
+  })();
+
 </script>
-</body>
-</html>
