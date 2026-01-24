@@ -1,869 +1,1007 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AI Export Viewer (Mobile)</title>
-<style>
-:root{
-  --bg:#f5f5f6;
-  --card:#fff;
-  --border:1px solid rgba(0,0,0,.12);
-  --shadow:0 2px 12px rgba(0,0,0,.14);
-  --radius:14px;
-  --tap:44px;
-}
-*{box-sizing:border-box}
-body{
-  margin:0;
-  font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
-  background:var(--bg);
-  height:100vh;
-  overflow:hidden;
-  -webkit-font-smoothing: antialiased;
-  -webkit-text-size-adjust: 100%;
-}
-button, input, textarea { font: inherit; }
-button { touch-action: manipulation; }
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>ChatGPT Export Viewer (Mobile)</title>
+  <style>
+    :root{
+      --bg:#f6f6f7;
+      --card:#fff;
+      --text:#111;
+      --muted:rgba(0,0,0,.6);
+      --border:1px solid rgba(0,0,0,.12);
+      --shadow:0 2px 10px rgba(0,0,0,.12);
+      --radius:14px;
+      --pad:12px;
+      --gap:10px;
+      --tap:44px;
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      background:var(--bg);
+      color:var(--text);
+      height:100vh;
+      overflow:hidden;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      touch-action:manipulation;
+    }
 
-#app{height:100vh;display:flex;flex-direction:column}
+    /* Top bar */
+    #topbar{
+      height:56px;
+      padding: env(safe-area-inset-top) 12px 0 12px;
+      display:flex;
+      align-items:center;
+      gap:10px;
+      border-bottom: var(--border);
+      background: rgba(255,255,255,.75);
+      backdrop-filter: blur(10px);
+    }
+    #menuBtn{
+      height:40px;
+      min-width:40px;
+      border-radius:12px;
+      border: var(--border);
+      background: var(--card);
+      box-shadow: var(--shadow);
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      cursor:pointer;
+      user-select:none;
+      font-size:18px;
+    }
+    #topTitle{
+      font-weight:700;
+      font-size:14px;
+      color:var(--muted);
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+      flex:1;
+      min-width:0;
+    }
 
-/* Top bar */
-#topbar{
-  height:56px;
-  display:flex;
-  align-items:center;
-  gap:10px;
-  padding:10px;
-  background:rgba(255,255,255,.9);
-  backdrop-filter: blur(10px);
-  border-bottom: var(--border);
-}
-#menuBtn{
-  height:var(--tap);
-  min-width:var(--tap);
-  padding:0 12px;
-  border-radius:12px;
-  border:var(--border);
-  background:var(--card);
-  box-shadow: var(--shadow);
-  cursor:pointer;
-}
-#title{
-  flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  opacity:.85;font-weight:600;
-}
+    /* Main layout */
+    #app{
+      height:100vh;
+      display:flex;
+      flex-direction:column;
+    }
+    #content{
+      flex:1;
+      min-height:0;
+      display:flex;
+      padding: 10px;
+      gap: 10px;
+    }
+    /* Only one main column list (user messages) */
+    #userCol{
+      flex:1;
+      min-width:0;
+      display:flex;
+      flex-direction:column;
+    }
+    #userList{
+      flex:1;
+      min-height:0;
+      overflow-y:auto;
+      -webkit-overflow-scrolling:touch;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
 
-/* Main list */
-#main{
-  flex:1;min-height:0;overflow-y:auto;padding:10px;
-}
+    /* Cards */
+    .card{
+      background:var(--card);
+      border-radius: 12px;
+      border: var(--border);
+      box-shadow: var(--shadow);
+      padding: 10px;
+      margin: 5px;
+      white-space: pre-wrap;
+      overflow-wrap:anywhere;
+    }
+    .userCard{
+      position:relative;
+      cursor:pointer;
+      padding-right: 44px; /* room for pencil */
+    }
+    .userCard.active{
+      outline: 2px solid rgba(0,0,0,.22);
+    }
 
-/* Cards */
-.card{
-  background:var(--card);
-  border:var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding:12px;
-  margin:8px 0;
-  white-space:pre-wrap;
-  overflow-wrap:anywhere;
-}
-.userCard{ cursor:pointer; }
-.userCard.active{ outline:2px solid rgba(0,0,0,.22); }
+    /* Pencil button on user messages */
+    .pencilBtn{
+      position:absolute;
+      top:8px;
+      right:8px;
+      width:36px;
+      height:36px;
+      border-radius: 12px;
+      border: var(--border);
+      background: rgba(255,255,255,.9);
+      box-shadow: var(--shadow);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      cursor:pointer;
+      user-select:none;
+      font-size:16px;
+    }
 
-/* Segmented control */
-.seg{
-  display:inline-flex;border:var(--border);border-radius:999px;overflow:hidden;margin-top:10px;
-}
-.seg button{
-  border:none;padding:8px 12px;background:#fff;cursor:pointer;font-size:13px;min-height:36px;
-}
-.seg button.active{ background:rgba(0,0,0,.09);font-weight:700; }
+    /* Segmented control */
+    .seg{
+      display:inline-flex;
+      border: var(--border);
+      border-radius: 999px;
+      overflow:hidden;
+      margin-top: 10px;
+      user-select:none;
+    }
+    .seg button{
+      border:none;
+      padding: 8px 12px;
+      background:#fff;
+      cursor:pointer;
+      font-size: 12px;
+      min-height: 34px;
+    }
+    .seg button.active{
+      background: rgba(0,0,0,.08);
+      font-weight: 700;
+    }
 
-/* Drawer */
-#drawerOverlay{
-  position:fixed; inset:0;background:rgba(0,0,0,.35);
-  opacity:0; pointer-events:none; transition:opacity .18s ease; z-index:50;
-}
-#drawer{
-  position:fixed; top:0; left:0; height:100vh; width:min(88vw, 360px);
-  background:var(--card); border-right: var(--border);
-  box-shadow: 0 10px 30px rgba(0,0,0,.25);
-  transform: translateX(-105%); transition: transform .18s ease;
-  z-index:51; display:flex; flex-direction:column;
-}
-#drawerOverlay.open{ opacity:1; pointer-events:auto; }
-#drawer.open{ transform: translateX(0); }
+    /* Drawer (pop-out menu) */
+    #drawerBackdrop{
+      position:fixed;
+      inset:0;
+      background: rgba(0,0,0,.35);
+      opacity:0;
+      pointer-events:none;
+      transition: opacity .18s ease;
+      z-index: 50;
+    }
+    #drawerBackdrop.open{
+      opacity:1;
+      pointer-events:auto;
+    }
+    #drawer{
+      position:fixed;
+      top:0;
+      left:0;
+      height:100vh;
+      width:min(86vw, 360px);
+      background: rgba(255,255,255,.92);
+      backdrop-filter: blur(12px);
+      border-right: var(--border);
+      box-shadow: 0 10px 40px rgba(0,0,0,.25);
+      transform: translateX(-105%);
+      transition: transform .22s ease;
+      z-index: 60;
+      display:flex;
+      flex-direction:column;
+      padding-top: env(safe-area-inset-top);
+    }
+    #drawer.open{ transform: translateX(0); }
+    #drawerHeader{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      padding: 10px 12px 6px 12px;
+      gap:10px;
+    }
+    #drawerHeader .title{
+      font-weight:800;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    #drawerClose{
+      height:40px;
+      min-width:40px;
+      border-radius:12px;
+      border: var(--border);
+      background: var(--card);
+      box-shadow: var(--shadow);
+      cursor:pointer;
+      font-size: 18px;
+    }
 
-#drawerTop{ padding:10px; border-bottom: var(--border); background:rgba(255,255,255,.95); backdrop-filter: blur(10px); }
-#drawerTopRow1{ display:flex; gap:10px; align-items:center; }
-#drawerClose{
-  height:var(--tap); min-width:var(--tap); padding:0 12px; border-radius:12px;
-  border:var(--border); background:var(--card); box-shadow: var(--shadow); cursor:pointer;
-}
-#drawerFilters{ display:flex; flex-wrap:wrap; gap:10px 14px; padding:10px 0 0 0; }
-.chk{ display:inline-flex; align-items:center; gap:6px; font-size:13px; }
+    #drawerControls{
+      padding: 0 12px 10px 12px;
+      display:flex;
+      flex-direction:column;
+      gap: 10px;
+    }
+    .row{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      flex-wrap:wrap;
+    }
+    .chk{
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      font-size: 13px;
+      user-select:none;
+    }
+    .btn{
+      min-height: 40px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: var(--border);
+      background: var(--card);
+      box-shadow: var(--shadow);
+      cursor:pointer;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .stats{
+      font-size: 12px;
+      color: var(--muted);
+    }
 
-#drawerActions{ display:flex; gap:10px; justify-content:flex-end; margin-top:10px; }
-.btn{
-  height:var(--tap); padding:0 12px; border-radius:12px;
-  border:var(--border); background:var(--card); box-shadow: var(--shadow); cursor:pointer;
-}
-#fileInput{ display:none; }
+    #convoList{
+      flex:1;
+      min-height:0;
+      overflow-y:auto;
+      -webkit-overflow-scrolling:touch;
+      padding: 6px 8px 14px 8px;
+    }
+    .convoItem{
+      padding: 10px; /* mobile-friendly target */
+      margin: 6px 4px;
+      border-radius: 12px;
+      border: var(--border);
+      background: rgba(255,255,255,.95);
+      box-shadow: var(--shadow);
+      cursor:pointer;
+      min-width:0;
+    }
+    .convoTitle{
+      font-weight: 800;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+    }
+    .convoItem.selected{ outline:2px solid rgba(0,0,0,.22); }
 
-#convoList{ flex:1; min-height:0; overflow-y:auto; padding:10px; }
-.convoItem{
-  padding:10px; margin:8px 0; border-radius:12px; border:var(--border);
-  background:var(--card); box-shadow:var(--shadow); cursor:pointer;
-  overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
-}
-.convoItem.selected{ outline:2px solid rgba(0,0,0,.22); }
+    /* Modal (assistant response + notes, and other modals) */
+    .modalBackdrop{
+      position:fixed;
+      inset:0;
+      background: rgba(0,0,0,.4);
+      display:none;
+      align-items:flex-end;
+      justify-content:center;
+      z-index: 80;
+      padding: 10px;
+      padding-bottom: calc(10px + env(safe-area-inset-bottom));
+    }
+    .modalBackdrop.open{ display:flex; }
+    .modal{
+      width: min(720px, 100%);
+      max-height: 86vh;
+      background: rgba(255,255,255,.96);
+      backdrop-filter: blur(12px);
+      border: var(--border);
+      border-radius: 18px;
+      box-shadow: 0 12px 50px rgba(0,0,0,.28);
+      overflow:hidden;
+      display:flex;
+      flex-direction:column;
+    }
+    .modalHeader{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding: 10px 12px;
+      border-bottom: var(--border);
+    }
+    .modalHeader .title{
+      font-weight: 900;
+      font-size: 14px;
+      color: var(--muted);
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+      min-width:0;
+      flex:1;
+    }
+    .modalClose{
+      height:40px;
+      min-width:40px;
+      border-radius:12px;
+      border: var(--border);
+      background: var(--card);
+      box-shadow: var(--shadow);
+      cursor:pointer;
+      font-size: 18px;
+    }
+    .modalBody{
+      overflow-y:auto;
+      -webkit-overflow-scrolling:touch;
+      padding: 10px;
+      min-height:0;
+      flex:1;
+    }
+    textarea{
+      width:100%;
+      min-height:120px;
+      padding: 12px;
+      border-radius: 12px;
+      border: var(--border);
+      font-family: inherit;
+      font-size: 14px;
+      background: #fff;
+    }
+    .modalActions{
+      padding: 10px 12px;
+      border-top: var(--border);
+      display:flex;
+      gap:10px;
+      justify-content:flex-end;
+    }
 
-/* Bottom sheet modal (response + notes) */
-#modalOverlay{
-  position:fixed; inset:0;background:rgba(0,0,0,.45);
-  opacity:0; pointer-events:none; transition:opacity .18s ease; z-index:60;
-}
-#modal{
-  position:fixed; left:0; right:0; bottom:0;
-  height:min(78vh, 720px); background:var(--card);
-  border-top-left-radius:18px; border-top-right-radius:18px;
-  border-top: var(--border);
-  box-shadow: 0 -10px 30px rgba(0,0,0,.25);
-  transform: translateY(105%); transition: transform .18s ease;
-  z-index:61; display:flex; flex-direction:column;
-}
-#modalOverlay.open{ opacity:1; pointer-events:auto; }
-#modal.open{ transform: translateY(0); }
+    /* Hide file input */
+    #fileInput{ display:none; }
 
-#modalHeader{
-  padding:10px; display:flex; align-items:center; gap:10px;
-  border-bottom: var(--border); background:rgba(255,255,255,.95); backdrop-filter: blur(10px);
-}
-#modalClose{
-  height:var(--tap); min-width:var(--tap); padding:0 12px; border-radius:12px;
-  border:var(--border); background:var(--card); box-shadow: var(--shadow); cursor:pointer;
-}
-#modalTitle{
-  flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
-  font-weight:700; opacity:.8;
-}
-#modalBody{ flex:1; min-height:0; overflow-y:auto; padding:10px; }
-#notesBox{
-  width:100%; min-height:110px; border-radius:14px; border:var(--border);
-  box-shadow:var(--shadow); padding:12px; resize:vertical; margin-top:10px;
-}
-
-/* Error modal (centered) */
-#errorOverlay{
-  position:fixed; inset:0;
-  background:rgba(0,0,0,.45);
-  opacity:0; pointer-events:none;
-  transition:opacity .18s ease;
-  z-index:80;
-}
-#errorModal{
-  position:fixed;
-  left:50%; top:50%;
-  transform:translate(-50%,-50%) scale(.98);
-  width:min(92vw, 520px);
-  max-height:min(80vh, 720px);
-  background:var(--card);
-  border:var(--border);
-  border-radius:18px;
-  box-shadow: 0 20px 60px rgba(0,0,0,.35);
-  opacity:0; pointer-events:none;
-  transition:opacity .18s ease, transform .18s ease;
-  z-index:81;
-  display:flex;
-  flex-direction:column;
-  overflow:hidden;
-}
-#errorOverlay.open{ opacity:1; pointer-events:auto; }
-#errorModal.open{
-  opacity:1; pointer-events:auto;
-  transform:translate(-50%,-50%) scale(1);
-}
-#errorHeader{
-  padding:10px;
-  display:flex;
-  align-items:center;
-  gap:10px;
-  border-bottom: var(--border);
-  background:rgba(255,255,255,.95);
-  backdrop-filter: blur(10px);
-}
-#errorTitle{
-  flex:1;
-  font-weight:800;
-  opacity:.85;
-}
-#errorClose{
-  height:var(--tap); min-width:var(--tap); padding:0 12px; border-radius:12px;
-  border:var(--border); background:var(--card); box-shadow: var(--shadow); cursor:pointer;
-}
-#errorBody{
-  padding:12px;
-  overflow:auto;
-  white-space:pre-wrap;
-  overflow-wrap:anywhere;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  font-size:12px;
-}
-
-/* Reduce motion */
-@media (prefers-reduced-motion: reduce){
-  #drawer, #drawerOverlay, #modal, #modalOverlay, #errorOverlay, #errorModal { transition:none; }
-}
-</style>
+    /* Better tap targets */
+    input[type="checkbox"]{ width: 18px; height: 18px; }
+  </style>
 </head>
 <body>
-
 <div id="app">
   <div id="topbar">
-    <button id="menuBtn">☰</button>
-    <div id="title">(no conversation)</div>
+    <button id="menuBtn" aria-label="Open menu">☰</button>
+    <div id="topTitle"></div>
   </div>
-  <div id="main"></div>
+
+  <div id="content">
+    <div id="userCol">
+      <div id="userList"></div>
+    </div>
+  </div>
 </div>
 
 <!-- Drawer -->
-<div id="drawerOverlay"></div>
+<div id="drawerBackdrop"></div>
 <aside id="drawer" aria-hidden="true">
-  <div id="drawerTop">
-    <div id="drawerTopRow1">
-      <button id="drawerClose">✕</button>
-      <div style="flex:1;font-weight:800;opacity:.85;">Menu</div>
-    </div>
+  <div id="drawerHeader">
+    <div class="title">Menu</div>
+    <button id="drawerClose" aria-label="Close menu">✕</button>
+  </div>
 
-    <div id="drawerFilters">
+  <!-- Filters + actions at top of menu -->
+  <div id="drawerControls">
+    <div class="row">
       <label class="chk"><input type="checkbox" id="fKeep" checked>Keep</label>
       <label class="chk"><input type="checkbox" id="fMaybe" checked>Maybe</label>
       <label class="chk"><input type="checkbox" id="fDiscard" checked>Discard</label>
       <label class="chk"><input type="checkbox" id="fUndefined" checked>Undefined</label>
     </div>
 
-    <div id="drawerActions">
-      <input id="fileInput" type="file" accept=".json,application/json">
+    <div class="row">
+      <input id="fileInput" type="file" accept=".json,application/json" />
       <button class="btn" id="btnImport">Import</button>
       <button class="btn" id="btnExportKeep">Export Keep</button>
       <button class="btn" id="btnExportMaybe">Export Maybe</button>
     </div>
+
+    <div class="stats" id="storageStats"></div>
   </div>
 
   <div id="convoList"></div>
 </aside>
 
-<!-- Response modal -->
-<div id="modalOverlay"></div>
-<section id="modal" aria-hidden="true">
-  <div id="modalHeader">
-    <button id="modalClose">✕</button>
-    <div id="modalTitle">Response</div>
+<!-- Assistant modal -->
+<div class="modalBackdrop" id="assistantModalBackdrop" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modalHeader">
+      <div class="title" id="assistantModalTitle"></div>
+      <button class="modalClose" id="assistantModalClose" aria-label="Close">✕</button>
+    </div>
+    <div class="modalBody">
+      <div class="card" id="assistantText"></div>
+      <textarea id="notesBox" placeholder="Notes (saved to localStorage)…"></textarea>
+    </div>
   </div>
-  <div id="modalBody"></div>
-</section>
+</div>
 
-<!-- Error modal -->
-<div id="errorOverlay"></div>
-<section id="errorModal" aria-hidden="true">
-  <div id="errorHeader">
-    <div id="errorTitle">Error</div>
-    <button id="errorClose">✕</button>
+<!-- Import result modal -->
+<div class="modalBackdrop" id="importModalBackdrop" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modalHeader">
+      <div class="title">Import</div>
+      <button class="modalClose" id="importModalClose" aria-label="Close">✕</button>
+    </div>
+    <div class="modalBody">
+      <div class="card" id="importModalText"></div>
+    </div>
   </div>
-  <div id="errorBody"></div>
-</section>
+</div>
+
+<!-- Edit override modal -->
+<div class="modalBackdrop" id="editModalBackdrop" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modalHeader">
+      <div class="title">Edit user message</div>
+      <button class="modalClose" id="editModalClose" aria-label="Close">✕</button>
+    </div>
+    <div class="modalBody">
+      <div class="card" id="editOriginal"></div>
+      <textarea id="editTextbox" placeholder="Type your override text…"></textarea>
+    </div>
+    <div class="modalActions">
+      <button class="btn" id="editClear">Clear override</button>
+      <button class="btn" id="editSave">Save</button>
+    </div>
+  </div>
+</div>
 
 <script>
-/***********************
- * Storage keys
- ***********************/
-const LS_CONVOS  = "cgx_conversations_v3";
-const LS_RATINGS = "cgx_ratings_v1";
-const LS_NOTES   = "cgx_notes_v1";
-const LS_UI      = "cgx_ui_v2";
+  /***********************
+   * Storage keys
+   ***********************/
+  const LS_CONVOS = "cgx_conversations_v1"; // map { [id]: convo }
+  const LS_RATINGS = "cgx_ratings_v1";      // map { [convoId::userNodeId]: rating }
+  const LS_NOTES = "cgx_notes_v1";          // map { [convoId::userNodeId]: note }
+  const LS_OVERRIDES = "cgx_overrides_v1";  // map { [convoId::userNodeId]: overrideText }
+  const LS_UI = "cgx_ui_v1";                // UI state
 
-/***********************
- * LocalStorage helpers
- ***********************/
-const safeParseJSON=(s,f)=>{try{return JSON.parse(s)}catch{return f}};
-const loadMap=k=>safeParseJSON(localStorage.getItem(k)||"{}",{});
-const saveMap=(k,o)=>localStorage.setItem(k,JSON.stringify(o));
+  /***********************
+   * DOM
+   ***********************/
+  const els = {
+    topTitle: document.getElementById("topTitle"),
+    menuBtn: document.getElementById("menuBtn"),
 
-/***********************
- * State
- ***********************/
-let app={
-  convos:  loadMap(LS_CONVOS),
-  ratings: loadMap(LS_RATINGS),
-  notes:   loadMap(LS_NOTES),
-  ui:      loadMap(LS_UI),
-  selectedConvoKey: null,
-  selectedUserId: null,
-  selectedTurns: []
-};
+    drawerBackdrop: document.getElementById("drawerBackdrop"),
+    drawer: document.getElementById("drawer"),
+    drawerClose: document.getElementById("drawerClose"),
 
-/***********************
- * DOM
- ***********************/
-const els={
-  title: document.getElementById("title"),
-  main: document.getElementById("main"),
+    convoList: document.getElementById("convoList"),
+    userList: document.getElementById("userList"),
 
-  menuBtn: document.getElementById("menuBtn"),
-  drawer: document.getElementById("drawer"),
-  drawerOverlay: document.getElementById("drawerOverlay"),
-  drawerClose: document.getElementById("drawerClose"),
+    fKeep: document.getElementById("fKeep"),
+    fMaybe: document.getElementById("fMaybe"),
+    fDiscard: document.getElementById("fDiscard"),
+    fUndefined: document.getElementById("fUndefined"),
 
-  convoList: document.getElementById("convoList"),
+    fileInput: document.getElementById("fileInput"),
+    btnImport: document.getElementById("btnImport"),
+    btnExportKeep: document.getElementById("btnExportKeep"),
+    btnExportMaybe: document.getElementById("btnExportMaybe"),
 
-  fKeep: document.getElementById("fKeep"),
-  fMaybe: document.getElementById("fMaybe"),
-  fDiscard: document.getElementById("fDiscard"),
-  fUndefined: document.getElementById("fUndefined"),
+    storageStats: document.getElementById("storageStats"),
 
-  fileInput: document.getElementById("fileInput"),
-  btnImport: document.getElementById("btnImport"),
-  btnExportKeep: document.getElementById("btnExportKeep"),
-  btnExportMaybe: document.getElementById("btnExportMaybe"),
+    assistantModalBackdrop: document.getElementById("assistantModalBackdrop"),
+    assistantModalTitle: document.getElementById("assistantModalTitle"),
+    assistantModalClose: document.getElementById("assistantModalClose"),
+    assistantText: document.getElementById("assistantText"),
+    notesBox: document.getElementById("notesBox"),
 
-  modal: document.getElementById("modal"),
-  modalOverlay: document.getElementById("modalOverlay"),
-  modalClose: document.getElementById("modalClose"),
-  modalTitle: document.getElementById("modalTitle"),
-  modalBody: document.getElementById("modalBody"),
+    importModalBackdrop: document.getElementById("importModalBackdrop"),
+    importModalClose: document.getElementById("importModalClose"),
+    importModalText: document.getElementById("importModalText"),
 
-  errorOverlay: document.getElementById("errorOverlay"),
-  errorModal: document.getElementById("errorModal"),
-  errorBody: document.getElementById("errorBody"),
-  errorClose: document.getElementById("errorClose"),
-};
+    editModalBackdrop: document.getElementById("editModalBackdrop"),
+    editModalClose: document.getElementById("editModalClose"),
+    editOriginal: document.getElementById("editOriginal"),
+    editTextbox: document.getElementById("editTextbox"),
+    editClear: document.getElementById("editClear"),
+    editSave: document.getElementById("editSave"),
+  };
 
-if (app.ui?.selectedConvoKey && app.convos[app.ui.selectedConvoKey]) app.selectedConvoKey = app.ui.selectedConvoKey;
-
-/***********************
- * Error modal
- ***********************/
-function showError(err, context=""){
-  const msg = (err && err.stack) ? err.stack : String(err ?? "Unknown error");
-  const extra = context ? `Context: ${context}\n\n` : "";
-  els.errorBody.textContent = extra + msg;
-  els.errorModal.classList.add("open");
-  els.errorOverlay.classList.add("open");
-  els.errorModal.setAttribute("aria-hidden","false");
-}
-function hideError(){
-  els.errorModal.classList.remove("open");
-  els.errorOverlay.classList.remove("open");
-  els.errorModal.setAttribute("aria-hidden","true");
-}
-els.errorClose.addEventListener("click", hideError);
-els.errorOverlay.addEventListener("click", hideError);
-
-/***********************
- * Ratings / notes
- ***********************/
-function msgKey(convoKey,userId){ return `${convoKey}::${userId}`; }
-function getRating(convoKey,userId){ return app.ratings[msgKey(convoKey,userId)] || "Undefined"; }
-function setRating(convoKey,userId,r){ app.ratings[msgKey(convoKey,userId)] = r; saveMap(LS_RATINGS, app.ratings); }
-function getNote(convoKey,userId){ return app.notes[msgKey(convoKey,userId)] || ""; }
-function setNote(convoKey,userId,t){ app.notes[msgKey(convoKey,userId)] = t; saveMap(LS_NOTES, app.notes); }
-
-/***********************
- * Filters
- ***********************/
-function activeFilterSet(){
-  const s=new Set();
-  if (els.fKeep.checked) s.add("Keep");
-  if (els.fMaybe.checked) s.add("Maybe");
-  if (els.fDiscard.checked) s.add("Discard");
-  if (els.fUndefined.checked) s.add("Undefined");
-  return s;
-}
-
-/***********************
- * Time + download
- ***********************/
-function toUnixSecondsFromISO(iso){
-  if (!iso || typeof iso !== "string") return 0;
-  const t=Date.parse(iso);
-  return Number.isFinite(t) ? Math.floor(t/1000) : 0;
-}
-function dateOnly(tsSeconds){
-  if (!tsSeconds) return "Unknown date";
-  const d=new Date(tsSeconds*1000);
-  const y=d.getFullYear();
-  const m=String(d.getMonth()+1).padStart(2,"0");
-  const day=String(d.getDate()).padStart(2,"0");
-  return `${y}-${m}-${day}`;
-}
-function downloadText(filename,text){
-  const blob=new Blob([text],{type:"text/markdown;charset=utf-8"});
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement("a");
-  a.href=url; a.download=filename;
-  document.body.appendChild(a); a.click(); a.remove();
-  URL.revokeObjectURL(url);
-}
-
-/***********************
- * OpenAI parsing
- ***********************/
-function normalizeOpenAITextParts(content){
-  if (!content) return "";
-  if (typeof content === "string") return content;
-  if (content.parts && Array.isArray(content.parts)) return content.parts.filter(x=>typeof x==="string").join("\n");
-  if (typeof content.text === "string") return content.text;
-  if (Array.isArray(content)) return content.join("\n");
-  return "";
-}
-function openaiNodeTimestamp(node){
-  const mt=node?.message?.create_time;
-  if (typeof mt==="number") return mt;
-  const ct=node?.create_time;
-  if (typeof ct==="number") return ct;
-  return 0;
-}
-function openaiBuildLinearPath(convoRaw){
-  const mapping=convoRaw?.mapping;
-  if (!mapping || typeof mapping!=="object") return [];
-  const nodes=Object.values(mapping);
-  const leaves=nodes.filter(n=>!n?.children || n.children.length===0);
-  if (!leaves.length) return [];
-  let leaf=leaves[0];
-  for (const n of leaves) if (openaiNodeTimestamp(n) > openaiNodeTimestamp(leaf)) leaf=n;
-
-  const path=[];
-  let cur=leaf;
-  const seen=new Set();
-  while(cur && !seen.has(cur.id)){
-    seen.add(cur.id);
-    path.push(cur);
-    cur = cur.parent ? mapping[cur.parent] : null;
+  /***********************
+   * Helpers
+   ***********************/
+  function safeParseJSON(str, fallback) {
+    try { return JSON.parse(str); } catch { return fallback; }
   }
-  path.reverse();
-  return path;
-}
-function extractUserTurnsOpenAI(convoRaw){
-  const path=openaiBuildLinearPath(convoRaw);
-  if (!path.length) return [];
-  const events=path
-    .map(n=>({node:n,msg:n.message}))
-    .filter(x=>x.msg && x.msg.author && x.msg.content)
-    .map(x=>{
-      const role=x.msg.author?.role || "unknown";
-      const text=normalizeOpenAITextParts(x.msg.content);
-      const time=x.msg.create_time || openaiNodeTimestamp(x.node);
-      return { role, text, time, id:x.node.id };
-    })
-    .filter(e=>e.text.trim().length);
-  return pairTurns(events);
-}
+  function loadMap(key) { return safeParseJSON(localStorage.getItem(key) || "{}", {}); }
+  function saveMap(key, obj) { localStorage.setItem(key, JSON.stringify(obj)); }
+  function msgKey(convoId, userNodeId) { return `${convoId}::${userNodeId}`; }
 
-/***********************
- * Claude parsing
- ***********************/
-function normalizeClaudeText(msg){
-  if (!msg) return "";
-  if (typeof msg.text==="string" && msg.text.trim()) return msg.text;
-  const c=msg.content;
-  if (Array.isArray(c)){
-    const parts=c.map(x=>x && typeof x.text==="string" ? x.text : "").filter(Boolean);
-    if (parts.length) return parts.join("\n");
+  function normalizeTextParts(content) {
+    if (!content) return "";
+    if (typeof content === "string") return content;
+    if (Array.isArray(content.parts)) return content.parts.filter(x => typeof x === "string").join("\n");
+    if (typeof content.text === "string") return content.text;
+    return "";
   }
-  return "";
-}
-function claudeRoleFromSender(sender){
-  const s=(sender||"").toLowerCase();
-  if (s.includes("assistant") || s==="claude" || s==="ai") return "assistant";
-  return "user";
-}
-function extractUserTurnsClaude(chatRaw){
-  const msgs=Array.isArray(chatRaw?.chat_messages) ? chatRaw.chat_messages : [];
-  if (!msgs.length) return [];
-
-  const byId=new Map();
-  for (const m of msgs){
-    const id=m?.uuid || "";
-    if (!id) continue;
-    const prev=byId.get(id);
-    const prevUpd=toUnixSecondsFromISO(prev?.updated_at);
-    const curUpd=toUnixSecondsFromISO(m?.updated_at);
-    if (!prev || curUpd>=prevUpd) byId.set(id,m);
+  function nodeTimestamp(node) {
+    const mt = node?.message?.create_time;
+    if (typeof mt === "number") return mt;
+    const ct = node?.create_time;
+    if (typeof ct === "number") return ct;
+    return 0;
   }
-  const uniq=[...byId.values()];
-  uniq.sort((a,b)=>toUnixSecondsFromISO(a.created_at)-toUnixSecondsFromISO(b.created_at));
 
-  const events=uniq
-    .map(m=>({
-      role: claudeRoleFromSender(m.sender),
-      text: normalizeClaudeText(m),
-      time: toUnixSecondsFromISO(m.created_at) || toUnixSecondsFromISO(m.updated_at) || 0,
-      id: m.uuid
-    }))
-    .filter(e=>e.text.trim().length);
+  // Build a single "current branch" path by picking the newest leaf (filters out overridden edits/branches)
+  function buildLinearPath(convo) {
+    const mapping = convo?.mapping;
+    if (!mapping || typeof mapping !== "object") return [];
+    const nodes = Object.values(mapping);
+    const leaves = nodes.filter(n => !n?.children || n.children.length === 0);
+    if (!leaves.length) return [];
 
-  return pairTurns(events);
-}
+    let leaf = leaves[0];
+    for (const n of leaves) if (nodeTimestamp(n) > nodeTimestamp(leaf)) leaf = n;
 
-/***********************
- * Shared pairing
- ***********************/
-function pairTurns(events){
-  const turns=[];
-  let curUser=null;
-  let assistants=[];
-  for (const ev of events){
-    if (ev.role==="user"){
-      if (curUser){
-        const lastA=assistants.length ? assistants[assistants.length-1] : null;
-        turns.push({
-          userId: curUser.id,
-          userTime: curUser.time,
-          userText: curUser.text,
-          assistantId: lastA?.id || null,
-          assistantTime: lastA?.time || null,
-          assistantText: lastA?.text || ""
-        });
-      }
-      curUser=ev; assistants=[];
-    } else if (ev.role==="assistant"){
-      if (curUser) assistants.push(ev);
+    const path = [];
+    let cur = leaf;
+    const seen = new Set();
+    while (cur && !seen.has(cur.id)) {
+      seen.add(cur.id);
+      path.push(cur);
+      cur = cur.parent ? mapping[cur.parent] : null;
     }
-  }
-  if (curUser){
-    const lastA=assistants.length ? assistants[assistants.length-1] : null;
-    turns.push({
-      userId: curUser.id,
-      userTime: curUser.time,
-      userText: curUser.text,
-      assistantId: lastA?.id || null,
-      assistantTime: lastA?.time || null,
-      assistantText: lastA?.text || ""
-    });
-  }
-  return turns;
-}
-
-/***********************
- * Import detection + normalize
- ***********************/
-function detectAndNormalizeImport(json){
-  // If the user accidentally selects the whole export "data.json" or similar,
-  // it might include conversations.json under a key. We handle a few wrappers.
-  if (json && typeof json==="object" && !Array.isArray(json)){
-    if (Array.isArray(json.conversations)) return detectAndNormalizeImport(json.conversations);
-    if (Array.isArray(json.chats)) return detectAndNormalizeImport(json.chats);
-    if (Array.isArray(json.data)) return detectAndNormalizeImport(json.data);
+    path.reverse();
+    return path;
   }
 
-  if (Array.isArray(json) && json.some(x=>x && typeof x==="object" && x.mapping && typeof x.mapping==="object")){
-    return json.map(c=>{
-      const id=c.id || c.conversation_id || c._id;
-      return {
-        key:`openai::${id}`,
-        source:"openai",
-        title:c.title || "(Untitled)",
-        create_time: typeof c.create_time==="number" ? c.create_time : 0,
-        update_time: typeof c.update_time==="number" ? c.update_time : 0,
-        raw:c
-      };
-    }).filter(x=>x.key && !x.key.endsWith("undefined"));
+  function extractUserTurns(convo) {
+    const path = buildLinearPath(convo);
+    if (!path.length) return [];
+
+    const events = path
+      .map(n => ({ node: n, msg: n.message }))
+      .filter(x => x.msg && x.msg.author && x.msg.content)
+      .map(x => ({
+        role: x.msg.author?.role || "unknown",
+        text: normalizeTextParts(x.msg.content),
+        time: x.msg.create_time || nodeTimestamp(x.node),
+        nodeId: x.node.id
+      }))
+      .filter(e => e.text.trim().length > 0);
+
+    const turns = [];
+    let currentUser = null;
+    let assistantsAfterUser = [];
+    for (const ev of events) {
+      if (ev.role === "user") {
+        if (currentUser) {
+          const lastA = assistantsAfterUser.length ? assistantsAfterUser[assistantsAfterUser.length - 1] : null;
+          turns.push({
+            userNodeId: currentUser.nodeId,
+            userTime: currentUser.time,
+            userText: currentUser.text,
+            assistantText: lastA?.text || "",
+            assistantTime: lastA?.time || null
+          });
+        }
+        currentUser = ev;
+        assistantsAfterUser = [];
+      } else if (ev.role === "assistant") {
+        if (currentUser) assistantsAfterUser.push(ev);
+      }
+    }
+    if (currentUser) {
+      const lastA = assistantsAfterUser.length ? assistantsAfterUser[assistantsAfterUser.length - 1] : null;
+      turns.push({
+        userNodeId: currentUser.nodeId,
+        userTime: currentUser.time,
+        userText: currentUser.text,
+        assistantText: lastA?.text || "",
+        assistantTime: lastA?.time || null
+      });
+    }
+    return turns; // already oldest first along chosen branch
   }
 
-  if (Array.isArray(json) && json.some(x=>x && typeof x==="object" && Array.isArray(x.chat_messages))){
-    return json.map(c=>{
-      const id=c.uuid || c.id || c.conversation_uuid || c._id;
-      return {
-        key:`claude::${id}`,
-        source:"claude",
-        title:c.name || c.title || "(Untitled)",
-        create_time: toUnixSecondsFromISO(c.created_at),
-        update_time: toUnixSecondsFromISO(c.updated_at),
-        raw:c
-      };
-    }).filter(x=>x.key && !x.key.endsWith("undefined"));
+  function dateOnly(tsSeconds) {
+    const d = new Date((tsSeconds || 0) * 1000);
+    if (!tsSeconds) return "Unknown date";
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
   }
 
-  throw new Error("Unsupported JSON format. Expected ChatGPT conversations.json or a Claude chats export.");
-}
+  function downloadText(filename, text) {
+    const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
 
-function upsertConversations(unifiedList){
-  for (const u of unifiedList) app.convos[u.key]=u;
-  saveMap(LS_CONVOS, app.convos);
-}
+  function activeFilterSet() {
+    const s = new Set();
+    if (els.fKeep.checked) s.add("Keep");
+    if (els.fMaybe.checked) s.add("Maybe");
+    if (els.fDiscard.checked) s.add("Discard");
+    if (els.fUndefined.checked) s.add("Undefined");
+    return s;
+  }
 
-/***********************
- * Dispatcher
- ***********************/
-function extractTurns(convoUnified){
-  if (!convoUnified) return [];
-  if (convoUnified.source==="openai") return extractUserTurnsOpenAI(convoUnified.raw);
-  if (convoUnified.source==="claude") return extractUserTurnsClaude(convoUnified.raw);
-  return [];
-}
+  function openDrawer() {
+    els.drawer.classList.add("open");
+    els.drawerBackdrop.classList.add("open");
+    els.drawer.setAttribute("aria-hidden","false");
+  }
+  function closeDrawer() {
+    els.drawer.classList.remove("open");
+    els.drawerBackdrop.classList.remove("open");
+    els.drawer.setAttribute("aria-hidden","true");
+  }
 
-/***********************
- * Drawer + response modal
- ***********************/
-function openDrawer(){
-  els.drawer.classList.add("open");
-  els.drawerOverlay.classList.add("open");
-  els.drawer.setAttribute("aria-hidden","false");
-}
-function closeDrawer(){
-  els.drawer.classList.remove("open");
-  els.drawerOverlay.classList.remove("open");
-  els.drawer.setAttribute("aria-hidden","true");
-}
-function openModal(){
-  els.modal.classList.add("open");
-  els.modalOverlay.classList.add("open");
-  els.modal.setAttribute("aria-hidden","false");
-}
-function closeModal(){
-  els.modal.classList.remove("open");
-  els.modalOverlay.classList.remove("open");
-  els.modal.setAttribute("aria-hidden","true");
-}
+  function openModal(backdropEl) { backdropEl.classList.add("open"); }
+  function closeModal(backdropEl) { backdropEl.classList.remove("open"); }
 
-/***********************
- * Rendering
- ***********************/
-function renderConvos(){
-  const list=Object.values(app.convos).sort((a,b)=>{
-    const at=a.update_time || a.create_time || 0;
-    const bt=b.update_time || b.create_time || 0;
-    return bt-at;
-  });
+  /***********************
+   * App state
+   ***********************/
+  let app = {
+    convos: loadMap(LS_CONVOS),
+    ratings: loadMap(LS_RATINGS),
+    notes: loadMap(LS_NOTES),
+    overrides: loadMap(LS_OVERRIDES),
+    ui: loadMap(LS_UI),
+    selectedConvoId: null,
+    selectedTurns: [],
+    selectedUserNodeId: null,
+  };
 
-  els.convoList.innerHTML="";
-  for (const c of list){
-    const div=document.createElement("div");
-    div.className="convoItem" + (c.key===app.selectedConvoKey ? " selected" : "");
-    div.textContent=c.title;
+  if (app.ui?.selectedConvoId && app.convos[app.ui.selectedConvoId]) {
+    app.selectedConvoId = app.ui.selectedConvoId;
+  }
 
-    div.addEventListener("click", ()=>{
-      try{
-        app.selectedConvoKey=c.key;
-        app.ui.selectedConvoKey=c.key;
+  function getRating(convoId, userNodeId) {
+    return app.ratings[msgKey(convoId, userNodeId)] || "Undefined";
+  }
+  function setRating(convoId, userNodeId, rating) {
+    app.ratings[msgKey(convoId, userNodeId)] = rating;
+    saveMap(LS_RATINGS, app.ratings);
+  }
+  function getNote(convoId, userNodeId) {
+    return app.notes[msgKey(convoId, userNodeId)] || "";
+  }
+  function setNote(convoId, userNodeId, text) {
+    app.notes[msgKey(convoId, userNodeId)] = text;
+    saveMap(LS_NOTES, app.notes);
+  }
+  function getOverride(convoId, userNodeId) {
+    return app.overrides[msgKey(convoId, userNodeId)] || "";
+  }
+  function setOverride(convoId, userNodeId, text) {
+    const k = msgKey(convoId, userNodeId);
+    if (!text || !text.trim()) {
+      delete app.overrides[k];
+    } else {
+      app.overrides[k] = text;
+    }
+    saveMap(LS_OVERRIDES, app.overrides);
+  }
+
+  function updateStorageStats() {
+    const nConvos = Object.keys(app.convos).length;
+    const nRatings = Object.keys(app.ratings).length;
+    const nNotes = Object.keys(app.notes).length;
+    const nOverrides = Object.keys(app.overrides).length;
+    els.storageStats.textContent = `Stored: ${nConvos} conversations • ${nRatings} ratings • ${nNotes} notes • ${nOverrides} overrides`;
+  }
+
+  function currentConvoTitle() {
+    if (!app.selectedConvoId) return "";
+    const c = app.convos[app.selectedConvoId];
+    return c?.title || "";
+  }
+
+  /***********************
+   * Render
+   ***********************/
+  function renderConvos() {
+    const list = Object.values(app.convos)
+      .slice()
+      .sort((a,b) => (b.update_time || b.create_time || 0) - (a.update_time || a.create_time || 0));
+
+    els.convoList.innerHTML = "";
+    for (const convo of list) {
+      const id = convo.id || convo.conversation_id || convo._id;
+      if (!id) continue;
+
+      const item = document.createElement("div");
+      item.className = "convoItem" + (id === app.selectedConvoId ? " selected" : "");
+
+      const t = document.createElement("div");
+      t.className = "convoTitle";
+      t.textContent = convo.title || "(Untitled)";
+
+      item.appendChild(t);
+
+      item.addEventListener("click", () => {
+        app.selectedConvoId = id;
+        app.ui.selectedConvoId = id;
         saveMap(LS_UI, app.ui);
 
-        app.selectedUserId=null;
-        app.selectedTurns=extractTurns(c);
+        app.selectedTurns = extractUserTurns(convo);
+        app.selectedUserNodeId = null;
 
-        els.title.textContent=c.title;
+        els.topTitle.textContent = currentConvoTitle();
 
         renderConvos();
         renderUsers();
-        closeModal();
         closeDrawer();
-      }catch(e){
-        showError(e, "Selecting conversation");
+      });
+
+      els.convoList.appendChild(item);
+    }
+
+    // Auto-select first convo if none selected
+    if (!app.selectedConvoId && list.length) {
+      const first = list[0];
+      const id = first.id || first.conversation_id || first._id;
+      if (id) {
+        app.selectedConvoId = id;
+        app.ui.selectedConvoId = id;
+        saveMap(LS_UI, app.ui);
+        app.selectedTurns = extractUserTurns(first);
       }
-    });
+    }
 
-    els.convoList.appendChild(div);
+    els.topTitle.textContent = currentConvoTitle();
   }
 
-  if (!app.selectedConvoKey && list.length){
-    app.selectedConvoKey=list[0].key;
-    app.ui.selectedConvoKey=list[0].key;
-    saveMap(LS_UI, app.ui);
-    app.selectedTurns=extractTurns(list[0]);
-    els.title.textContent=list[0].title;
-  }
+  function renderUsers() {
+    els.userList.innerHTML = "";
 
-  if (!list.length) els.title.textContent="(no conversation)";
-}
+    if (!app.selectedConvoId) return;
 
-function renderUsers(){
-  try{
-    els.main.innerHTML="";
-    const convoKey=app.selectedConvoKey;
-    if (!convoKey) return;
+    const filter = activeFilterSet();
+    const convoId = app.selectedConvoId;
 
-    const filter=activeFilterSet();
-    const turns=(app.selectedTurns||[]).filter(t=>filter.has(getRating(convoKey,t.userId)));
+    // apply overrides (display only; doesn't change pairing)
+    const turns = app.selectedTurns
+      .map(t => {
+        const o = getOverride(convoId, t.userNodeId);
+        return { ...t, userTextDisplay: (o && o.trim().length ? o : t.userText), userTextOriginal: t.userText };
+      })
+      .filter(t => filter.has(getRating(convoId, t.userNodeId)));
 
-    for (const t of turns){
-      const card=document.createElement("div");
-      card.className="card userCard" + (t.userId===app.selectedUserId ? " active" : "");
-      card.textContent=t.userText;
+    for (const t of turns) {
+      const card = document.createElement("div");
+      card.className = "card userCard" + (t.userNodeId === app.selectedUserNodeId ? " active" : "");
 
-      const seg=document.createElement("div");
-      seg.className="seg";
-      for (const opt of ["Keep","Maybe","Discard","Undefined"]){
-        const b=document.createElement("button");
-        b.type="button";
-        b.textContent=opt;
-        if (getRating(convoKey,t.userId)===opt) b.classList.add("active");
-        b.addEventListener("click",(e)=>{
+      const body = document.createElement("div");
+      body.textContent = t.userTextDisplay;
+
+      const pencil = document.createElement("div");
+      pencil.className = "pencilBtn";
+      pencil.title = "Edit (override)";
+      pencil.textContent = "✎";
+      pencil.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openEditModal(t);
+      });
+
+      const seg = document.createElement("div");
+      seg.className = "seg";
+      const options = ["Keep","Maybe","Discard","Undefined"];
+      for (const opt of options) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = opt;
+        if (getRating(convoId, t.userNodeId) === opt) b.classList.add("active");
+        b.addEventListener("click", (e) => {
           e.stopPropagation();
-          setRating(convoKey,t.userId,opt);
+          setRating(convoId, t.userNodeId, opt);
           renderUsers();
+          updateStorageStats();
         });
         seg.appendChild(b);
       }
+
+      card.appendChild(pencil);
+      card.appendChild(body);
       card.appendChild(seg);
 
-      card.addEventListener("click", ()=>{
-        try{
-          app.selectedUserId=t.userId;
-          renderUsers();
-          renderAssistantModal(t);
-          openModal();
-        }catch(e){
-          showError(e, "Opening response modal");
-        }
+      card.addEventListener("click", () => {
+        app.selectedUserNodeId = t.userNodeId;
+        renderUsers();
+        openAssistantModal(t);
       });
 
-      els.main.appendChild(card);
+      els.userList.appendChild(card);
     }
-  }catch(e){
-    showError(e, "Rendering user list");
   }
-}
 
-function renderAssistantModal(turn){
-  els.modalBody.innerHTML="";
-  els.modalTitle.textContent="Response";
+  /***********************
+   * Assistant modal
+   ***********************/
+  function openAssistantModal(turn) {
+    els.assistantModalTitle.textContent = "ChatGPT response";
+    els.assistantText.textContent = turn.assistantText || "(No response)";
+    els.notesBox.value = getNote(app.selectedConvoId, turn.userNodeId);
+    els.notesBox.oninput = () => setNote(app.selectedConvoId, turn.userNodeId, els.notesBox.value);
+    openModal(els.assistantModalBackdrop);
+  }
 
-  const resp=document.createElement("div");
-  resp.className="card";
-  resp.textContent=turn.assistantText || "(No response)";
+  els.assistantModalClose.addEventListener("click", () => closeModal(els.assistantModalBackdrop));
+  els.assistantModalBackdrop.addEventListener("click", (e) => {
+    if (e.target === els.assistantModalBackdrop) closeModal(els.assistantModalBackdrop);
+  });
 
-  const notes=document.createElement("textarea");
-  notes.id="notesBox";
-  notes.placeholder="Notes…";
-  notes.value=getNote(app.selectedConvoKey, turn.userId);
-  notes.addEventListener("input", ()=>setNote(app.selectedConvoKey, turn.userId, notes.value));
+  /***********************
+   * Import modal
+   ***********************/
+  function showImportModal(text) {
+    els.importModalText.textContent = text;
+    openModal(els.importModalBackdrop);
+  }
+  els.importModalClose.addEventListener("click", () => closeModal(els.importModalBackdrop));
+  els.importModalBackdrop.addEventListener("click", (e) => {
+    if (e.target === els.importModalBackdrop) closeModal(els.importModalBackdrop);
+  });
 
-  els.modalBody.append(resp, notes);
-}
+  /***********************
+   * Edit override modal
+   ***********************/
+  let editCtx = null; // { convoId, userNodeId, original }
+  function openEditModal(turn) {
+    editCtx = { convoId: app.selectedConvoId, userNodeId: turn.userNodeId, original: turn.userTextOriginal };
+    els.editOriginal.textContent = turn.userTextOriginal || "";
+    els.editTextbox.value = getOverride(editCtx.convoId, editCtx.userNodeId) || "";
+    openModal(els.editModalBackdrop);
+  }
+  els.editModalClose.addEventListener("click", () => closeModal(els.editModalBackdrop));
+  els.editModalBackdrop.addEventListener("click", (e) => {
+    if (e.target === els.editModalBackdrop) closeModal(els.editModalBackdrop);
+  });
+  els.editClear.addEventListener("click", () => {
+    if (!editCtx) return;
+    setOverride(editCtx.convoId, editCtx.userNodeId, "");
+    els.editTextbox.value = "";
+    renderUsers();
+    updateStorageStats();
+  });
+  els.editSave.addEventListener("click", () => {
+    if (!editCtx) return;
+    setOverride(editCtx.convoId, editCtx.userNodeId, els.editTextbox.value);
+    closeModal(els.editModalBackdrop);
+    renderUsers();
+    updateStorageStats();
+  });
 
-/***********************
- * Export (bold user, no labels)
- ***********************/
-function exportRated(targetRating){
-  try{
-    const out=[];
-    for (const c of Object.values(app.convos)){
-      const turns=extractTurns(c);
-      for (const t of turns){
-        const r=getRating(c.key, t.userId);
-        if (r!==targetRating) continue;
+  /***********************
+   * Import (upsert)
+   ***********************/
+  function upsertConversationsFromJSON(json) {
+    const arr = Array.isArray(json) ? json : (Array.isArray(json?.conversations) ? json.conversations : null);
+    if (!arr) throw new Error("Unsupported JSON format. Expected an array (conversations.json).");
+
+    const before = Object.keys(app.convos).length;
+    let upserted = 0;
+
+    for (const convo of arr) {
+      const id = convo?.id || convo?.conversation_id || convo?._id;
+      if (!id) continue;
+      app.convos[id] = convo;
+      upserted++;
+    }
+
+    saveMap(LS_CONVOS, app.convos);
+
+    const after = Object.keys(app.convos).length;
+    return { before, after, upserted };
+  }
+
+  els.btnImport.addEventListener("click", () => els.fileInput.click());
+  els.fileInput.addEventListener("change", async () => {
+    const file = els.fileInput.files?.[0];
+    els.fileInput.value = "";
+    if (!file) return;
+
+    try {
+      const text = await file.text();
+      const json = JSON.parse(text);
+      const res = upsertConversationsFromJSON(json);
+
+      // If selected convo missing, reset selection
+      if (app.selectedConvoId && !app.convos[app.selectedConvoId]) {
+        app.selectedConvoId = null;
+        app.selectedTurns = [];
+        app.selectedUserNodeId = null;
+      }
+
+      renderConvos();
+      if (app.selectedConvoId) {
+        app.selectedTurns = extractUserTurns(app.convos[app.selectedConvoId]);
+      }
+      renderUsers();
+      updateStorageStats();
+
+      showImportModal(`Imported (upsert): ${res.upserted} conversations.\nStored: ${res.after} (was ${res.before}).`);
+      closeDrawer();
+    } catch (e) {
+      showImportModal(`Import failed:\n${e?.message || e}`);
+    }
+  });
+
+  /***********************
+   * Export (bold user messages + date headers)
+   ***********************/
+  function exportRated(targetRating) {
+    const out = [];
+
+    for (const [convoId, convo] of Object.entries(app.convos)) {
+      const turns = extractUserTurns(convo);
+      for (const t of turns) {
+        const r = (app.ratings[msgKey(convoId, t.userNodeId)] || "Undefined");
+        if (r !== targetRating) continue;
+
+        const override = getOverride(convoId, t.userNodeId);
+        const userText = (override && override.trim().length) ? override : (t.userText || "");
+        const notes = (app.notes[msgKey(convoId, t.userNodeId)] || "");
+
         out.push({
-          time: t.userTime || 0,
-          userText: t.userText || "",
-          assistantText: t.assistantText || "",
-          notes: getNote(c.key, t.userId) || ""
+          userTime: t.userTime || 0,
+          userText,
+          notes,
+          assistantText: t.assistantText || ""
         });
       }
     }
 
-    out.sort((a,b)=>a.time-b.time);
+    out.sort((a,b) => a.userTime - b.userTime);
 
-    let md="";
-    let lastDate=null;
+    let md = "";
+    let lastDate = null;
 
-    for (const item of out){
-      const d=dateOnly(item.time);
-      if (d!==lastDate){
+    for (const item of out) {
+      const d = item.userTime ? dateOnly(item.userTime) : "Unknown date";
+      if (d !== lastDate) {
         md += `# ${d}\n\n`;
-        lastDate=d;
+        lastDate = d;
       }
 
-      md += `**${item.userText}**\n`;
-
-      if (item.notes && item.notes.trim()){
+      md += `*User:*\n`;
+      md += `**${item.userText}**\n`;  // <-- user messages bold
+      if (item.notes && item.notes.trim().length) {
         md += `---\n`;
         md += `*${item.notes.trim()}*\n`;
       }
-
       md += `---\n`;
+      md += `*ChatGPT:*\n`;
       md += `${item.assistantText}\n`;
       md += `---\n\n`;
     }
 
     downloadText(`export_${targetRating.toLowerCase()}.md`, md || `# (No ${targetRating} items)\n`);
-  }catch(e){
-    showError(e, "Export");
   }
-}
 
-/***********************
- * Events
- ***********************/
-els.menuBtn.addEventListener("click", openDrawer);
-els.drawerClose.addEventListener("click", closeDrawer);
-els.drawerOverlay.addEventListener("click", closeDrawer);
+  els.btnExportKeep.addEventListener("click", () => exportRated("Keep"));
+  els.btnExportMaybe.addEventListener("click", () => exportRated("Maybe"));
 
-els.modalClose.addEventListener("click", closeModal);
-els.modalOverlay.addEventListener("click", closeModal);
+  /***********************
+   * Menu + filters
+   ***********************/
+  els.menuBtn.addEventListener("click", openDrawer);
+  els.drawerClose.addEventListener("click", closeDrawer);
+  els.drawerBackdrop.addEventListener("click", closeDrawer);
 
-[els.fKeep,els.fMaybe,els.fDiscard,els.fUndefined].forEach(chk=>{
-  chk.addEventListener("change", renderUsers);
-});
+  function onFilterChange() { renderUsers(); }
+  [els.fKeep, els.fMaybe, els.fDiscard, els.fUndefined].forEach(chk => chk.addEventListener("change", onFilterChange));
 
-els.btnImport.addEventListener("click", ()=>els.fileInput.click());
-
-els.fileInput.addEventListener("change", async ()=>{
-  const file=els.fileInput.files?.[0];
-  els.fileInput.value="";
-  if (!file) return;
-
-  try{
-    const text=await file.text();
-    let json;
-    try{
-      json=JSON.parse(text);
-    }catch(parseErr){
-      throw new Error("File is not valid JSON.");
-    }
-
-    const unified=detectAndNormalizeImport(json);
-    if (!unified.length) throw new Error("No conversations detected in this file.");
-
-    upsertConversations(unified);
-
-    // If selected convo missing, reset
-    if (app.selectedConvoKey && !app.convos[app.selectedConvoKey]){
-      app.selectedConvoKey=null;
-      app.selectedTurns=[];
-      app.selectedUserId=null;
-    }
-
-    renderConvos();
-    if (app.selectedConvoKey){
-      app.selectedTurns = extractTurns(app.convos[app.selectedConvoKey]);
-      els.title.textContent = app.convos[app.selectedConvoKey].title;
-    }
-    renderUsers();
-    closeModal();
-  }catch(e){
-    showError(e, "Import");
-  }
-});
-
-els.btnExportKeep.addEventListener("click", ()=>exportRated("Keep"));
-els.btnExportMaybe.addEventListener("click", ()=>exportRated("Maybe"));
-
-/***********************
- * Init
- ***********************/
-try{
+  /***********************
+   * Init
+   ***********************/
   renderConvos();
-  if (app.selectedConvoKey){
-    app.selectedTurns = extractTurns(app.convos[app.selectedConvoKey]);
-    els.title.textContent = app.convos[app.selectedConvoKey].title;
+  if (app.selectedConvoId) {
+    app.selectedTurns = extractUserTurns(app.convos[app.selectedConvoId]);
   }
   renderUsers();
-}catch(e){
-  showError(e, "Init");
-}
+  updateStorageStats();
 </script>
 </body>
 </html>
