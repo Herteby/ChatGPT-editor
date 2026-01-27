@@ -298,6 +298,7 @@ input[type=file]{display:none}
       <input id="fileInput" type="file" accept=".json,application/json">
       <button class="btn" id="btnImport">Import</button>
       <button class="btn" id="btnExport">Export (Filter)</button>
+      <button class="btn" id="btnExportUsersOnly">Export user messages</button>
     </div>
 
     <div>
@@ -342,7 +343,7 @@ input[type=file]{display:none}
   </div>
 </div>
 
-<!-- Edit modal (used for both user + assistant) -->
+<!-- Edit modal (user + assistant) -->
 <div class="modalBackdrop" id="editModal">
   <div class="modal">
     <div class="modalHeader">
@@ -485,10 +486,7 @@ function renderMarkdown(mdRaw){
     const lines = input.split("\n");
     const out = [];
     let mode = null;
-    function close(){
-      if (mode) out.push(mode === "ul" ? "</ul>" : "</ol>");
-      mode = null;
-    }
+    function close(){ if (mode) out.push(mode === "ul" ? "</ul>" : "</ol>"); mode = null; }
     for (let line of lines){
       const ul = line.match(/^\s*[-*]\s+(.+)$/);
       const ol = line.match(/^\s*\d+\.\s+(.+)$/);
@@ -667,7 +665,6 @@ let currentConvo = null;
 let currentTurns = [];
 let selectedUserNodeId = null;
 
-// search match highlighting in menu
 let matchConvoIds = new Set();
 let lastAppliedSearch = "";
 
@@ -708,12 +705,11 @@ function activeFilters(){
   if($("fUndefined").checked) s.add("Undefined");
   return s;
 }
-
 ["fPriority","fKeep","fMaybe","fDiscard","fUndefined"].forEach(id=>{
-  $(id).addEventListener("change", ()=>renderUsers()); // bug fix: immediate rerender
+  $(id).addEventListener("change", ()=>renderUsers());
 });
 
-// Search should update only on Enter or blur
+// Search only on Enter or blur
 function getSearchQuery(){ return (lastAppliedSearch || "").trim().toLowerCase(); }
 
 async function applySearch(){
@@ -722,7 +718,7 @@ async function applySearch(){
   saveMap(LS_UI, ui);
 
   lastAppliedSearch = raw;
-  await rebuildSearchMatches();   // highlights conversations with matches
+  await rebuildSearchMatches();
   renderConvos();
   renderUsers();
 }
@@ -731,11 +727,10 @@ $("searchBox").addEventListener("keydown", async (e)=>{
   if(e.key === "Enter"){
     e.preventDefault();
     await applySearch();
-    $("searchBox").blur(); // optional: hide keyboard on mobile
+    $("searchBox").blur();
   }
 });
 $("searchBox").addEventListener("blur", async ()=>{
-  // only apply if changed
   if(($("searchBox").value || "").trim() !== (lastAppliedSearch || "")) await applySearch();
 });
 
@@ -753,8 +748,8 @@ async function updateStats(){
 ===================== */
 function renderConvos(){
   const list = convoSummaries.slice().sort((a,b)=>(b.update_time||b.create_time||0)-(a.update_time||a.create_time||0));
-
   $("convoList").innerHTML = "";
+
   for(const c of list){
     const div = document.createElement("div");
     div.className = "convoItem" + (c.id === ui.sel ? " selected" : "") + (matchConvoIds.has(c.id) ? " match" : "");
@@ -785,16 +780,13 @@ function renderConvos(){
 
 /* =====================
    Render: user messages
-   Search matches both:
-   - user text (with user override applied)
-   - assistant text (with assistant override applied)
+   Search matches user+assistant texts
 ===================== */
-let assistantCtx = null; // {convoId,userNodeId,originalText,displayText}
+let assistantCtx = null;
 
 function openEditModal(kind, convoId, userNodeId, originalText, displayText){
   $("editTitle").textContent = (kind === "assistant") ? "Edit ChatGPT response" : "Edit user message";
-  // Default: textbox = current display text (override if present else original)
-  $("editBox").value = displayText || originalText || "";
+  $("editBox").value = (displayText || originalText || "");
   $("editModal").classList.add("open");
 
   $("editSave").onclick = ()=>{
@@ -802,10 +794,9 @@ function openEditModal(kind, convoId, userNodeId, originalText, displayText){
     else setUserOverride(convoId, userNodeId, $("editBox").value);
     closeAllModals();
     renderUsers();
-    // keep assistant modal content updated if open
-    if(kind === "assistant" && assistantCtx && assistantCtx.convoId === convoId && assistantCtx.userNodeId === userNodeId){
-      const effective = getAssistantOverride(convoId, userNodeId) || originalText || "";
-      $("assistantMd").innerHTML = renderMarkdown(effective || "(No response)");
+    if(kind === "assistant" && assistantCtx && assistantCtx.convoId===convoId && assistantCtx.userNodeId===userNodeId){
+      const eff = getAssistantOverride(convoId, userNodeId) || originalText || "";
+      $("assistantMd").innerHTML = renderMarkdown(eff || "(No response)");
     }
     updateStats();
   };
@@ -815,9 +806,9 @@ function openEditModal(kind, convoId, userNodeId, originalText, displayText){
     else setUserOverride(convoId, userNodeId, "");
     closeAllModals();
     renderUsers();
-    if(kind === "assistant" && assistantCtx && assistantCtx.convoId === convoId && assistantCtx.userNodeId === userNodeId){
-      const effective = getAssistantOverride(convoId, userNodeId) || originalText || "";
-      $("assistantMd").innerHTML = renderMarkdown(effective || "(No response)");
+    if(kind === "assistant" && assistantCtx && assistantCtx.convoId===convoId && assistantCtx.userNodeId===userNodeId){
+      const eff = getAssistantOverride(convoId, userNodeId) || originalText || "";
+      $("assistantMd").innerHTML = renderMarkdown(eff || "(No response)");
     }
     updateStats();
   };
@@ -826,6 +817,7 @@ function openEditModal(kind, convoId, userNodeId, originalText, displayText){
 function openAssistantModal(turn){
   const convoId = currentConvo.id;
   const userNodeId = turn.userNodeId;
+
   const aOverride = getAssistantOverride(convoId, userNodeId);
   const effectiveAssistant = (aOverride && aOverride.trim()) ? aOverride : (turn.assistantText || "");
 
@@ -959,7 +951,7 @@ async function rebuildSearchMatches(){
 }
 
 /* =====================
-   Import conversations.json (upsert into IndexedDB)
+   Import conversations.json
 ===================== */
 $("btnImport").addEventListener("click", ()=>$("fileInput").click());
 $("fileInput").addEventListener("change", async ()=>{
@@ -992,7 +984,7 @@ $("fileInput").addEventListener("change", async ()=>{
 
     if(ui.sel && !convoSummaries.some(x=>x.id===ui.sel)) ui.sel = null;
     if(!ui.sel && convoSummaries.length){
-      ui.sel = convoSummaries.slice().sort((a,b)=>(b.update_time||b.create_time||0)-(a.update_time||a.create_time||0))[0].id;
+      ui.sel = convoSummaries.slice().sort((a,b)=>(b.update_time||b.create_time||0)-(a.update_time||b.create_time||0))[0].id;
     }
     saveMap(LS_UI, ui);
 
@@ -1000,9 +992,7 @@ $("fileInput").addEventListener("change", async ()=>{
     currentTurns = currentConvo ? extractTurns(currentConvo) : [];
     selectedUserNodeId = null;
 
-    // keep search highlights consistent
     await rebuildSearchMatches();
-
     renderConvos();
     renderUsers();
     await updateStats();
@@ -1016,10 +1006,8 @@ $("fileInput").addEventListener("change", async ()=>{
 
 /* =====================
    Export uses FILTER (single button)
-   - across all conversations
-   - includes statuses currently checked in menu
 ===================== */
-async function exportUsingFilter(){
+async function exportUsingFilter(includeAssistant){
   const statuses = activeFilters();
   const all = await idbAll();
   const out = [];
@@ -1070,15 +1058,22 @@ async function exportUsingFilter(){
     }
 
     md += `---\n`;
-    md += `*ChatGPT:*\n`;
-    md += `${item.assistantText}\n`;
-    md += `---\n\n`;
+
+    if(includeAssistant){
+      md += `*ChatGPT:*\n`;
+      md += `${item.assistantText}\n`;
+      md += `---\n\n`;
+    }else{
+      md += `\n`;
+    }
   }
 
   const suffix = Array.from(statuses).map(s=>s.toLowerCase()).join("_") || "none";
-  downloadText(`export_${suffix}.md`, md || `# (No items for selected filter)\n`);
+  const name = includeAssistant ? `export_${suffix}.md` : `export_users_${suffix}.md`;
+  downloadText(name, md || `# (No items for selected filter)\n`);
 }
-$("btnExport").addEventListener("click", exportUsingFilter);
+$("btnExport").addEventListener("click", ()=>exportUsingFilter(true));
+$("btnExportUsersOnly").addEventListener("click", ()=>exportUsingFilter(false));
 
 /* =====================
    LocalStorage JSON via clipboard
@@ -1105,7 +1100,6 @@ $("btnPasteLS").addEventListener("click", async ()=>{
   try{
     const text = await readClipboard();
     const obj = JSON.parse(text);
-
     if(!obj || typeof obj!=="object") throw new Error("Clipboard JSON is not an object.");
 
     const inRatings = obj.ratings && typeof obj.ratings==="object" ? obj.ratings : {};
@@ -1113,13 +1107,6 @@ $("btnPasteLS").addEventListener("click", async ()=>{
     const inUO = (obj.user_overrides && typeof obj.user_overrides==="object") ? obj.user_overrides : (obj.overrides && typeof obj.overrides==="object" ? obj.overrides : {});
     const inAO = (obj.assistant_overrides && typeof obj.assistant_overrides==="object") ? obj.assistant_overrides : {};
     const inUi = obj.ui && typeof obj.ui==="object" ? obj.ui : null;
-
-    const before = {
-      ratings: Object.keys(ratings).length,
-      notes: Object.keys(notes).length,
-      userOverrides: Object.keys(userOverrides).length,
-      assistantOverrides: Object.keys(assistantOverrides).length
-    };
 
     ratings = { ...ratings, ...inRatings };
     notes = { ...notes, ...inNotes };
@@ -1133,7 +1120,6 @@ $("btnPasteLS").addEventListener("click", async ()=>{
     saveMap(LS_ASSIST_OVERRIDES, assistantOverrides);
     saveMap(LS_UI, ui);
 
-    // restore search box but do NOT apply until Enter/blur; keep lastAppliedSearch in sync with ui.search
     $("searchBox").value = ui.search || "";
     lastAppliedSearch = ui.search || "";
 
@@ -1142,20 +1128,7 @@ $("btnPasteLS").addEventListener("click", async ()=>{
     renderUsers();
     await updateStats();
 
-    const after = {
-      ratings: Object.keys(ratings).length,
-      notes: Object.keys(notes).length,
-      userOverrides: Object.keys(userOverrides).length,
-      assistantOverrides: Object.keys(assistantOverrides).length
-    };
-
-    showMsg("LocalStorage",
-      `Pasted (upsert).\n`+
-      `Ratings: ${before.ratings} → ${after.ratings}\n`+
-      `Notes: ${before.notes} → ${after.notes}\n`+
-      `User overrides: ${before.userOverrides} → ${after.userOverrides}\n`+
-      `Response overrides: ${before.assistantOverrides} → ${after.assistantOverrides}`
-    );
+    showMsg("LocalStorage", "Pasted LS JSON (upsert).");
   }catch(e){
     showMsg("LocalStorage", "Paste failed:\n" + String(e?.message || e));
   }
